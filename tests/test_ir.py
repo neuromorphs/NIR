@@ -201,14 +201,27 @@ def test_conv2d_same():
 def test_sparse_conv2d():
     """Simple test for the SparseConv2D node type."""
 
-    # Create a COO array.
-    rows = np.array([0, 0, 0, 1, 1, 2], dtype=np.uint32)
-    cols = np.array([0, 1, 5, 1, 2, 3], dtype=np.uint32)
-    weights = np.array([0.5, 1.0, 1.5, 2, 2.5, 3])
+    # FoV width & height
+    width = 128
+    height = 128
 
-    # A 10x10 matrix
-    shape = (10, 10)
+    # Number of neurons
+    neurons = 100
 
+    # Sample size
+    samples = 500
+
+    # Row and column indices for the sparse matrix.
+    rows = np.random.choice(
+        np.arange(neurons, dtype=np.uint32), size=samples, replace=True
+    )
+    cols = np.random.choice(
+        np.arange(width * height, dtype=np.uint32), size=samples, replace=False
+    )
+    weights = np.random.rand(samples)
+
+    # A matrix of size (neurons, width * height)
+    shape = (neurons, width * height)
     coo = coo_array((weights, (rows, cols)), shape=shape)
 
     node = nir.SparseConv2D(rows=coo.row, cols=coo.col, weights=coo.data, shape=shape)
