@@ -20,9 +20,9 @@ def test_has_NIRNode():
 
 
 def test_input_output_type_mutable():
-    """The inherited input_type/output_type fields are populated in __post_init__
-    and must remain writable from the outside (graph type inference reassigns them
-    and mutates their keys in place)."""
+    """The inherited input_type/output_type fields are populated in __post_init__ and
+    must remain writable from the outside (graph type inference reassigns them and
+    mutates their keys in place)."""
     node = mock_affine(2, 3)
 
     # Mutate an existing key in place
@@ -198,6 +198,26 @@ def test_conv2d_same():
     assert np.allclose(nir_network.nodes["conv2d"].output_type["output"], [1, 3, 3])
 
 
+def test_sparse_conv2d():
+    """Simple test for the SparseConv2D node type."""
+
+    # Create a COO array.
+    rows = np.array([0, 0, 0, 1, 1, 2], dtype=np.uint32)
+    cols = np.array([0, 1, 5, 1, 2, 3], dtype=np.uint32)
+    weights = np.array([0.5, 1.0, 1.5, 2, 2.5, 3])
+
+    # A 10x10 matrix
+    shape = (10, 10)
+
+    coo = coo_array((weights, (rows, cols)), shape=shape)
+
+    node = nir.SparseConv2D(rows=coo.row, cols=coo.col, weights=coo.data, shape=shape)
+    assert np.allclose(rows, node.rows)
+    assert np.allclose(cols, node.cols)
+    assert np.allclose(weights, node.weights)
+    assert np.allclose(shape, node.shape)
+
+
 @pytest.mark.parametrize(
     "input_shape, kernel, padding, stride, dilation, expected",
     [
@@ -244,26 +264,6 @@ def test_conv2d_non_square_kernel(
     )
     assert np.array_equal(graph.nodes["conv"].output_type["output"], expected)
     assert np.array_equal(graph.output_type["output"], expected)
-def test_sparse_conv2d():
-    """
-    Simple test for the SparseConv2D node type.
-    """
-
-    # Create a COO array.
-    rows = np.array([0, 0, 0, 1, 1, 2], dtype=np.uint32)
-    cols = np.array([0, 1, 5, 1, 2, 3], dtype=np.uint32)
-    weights = np.array([0.5, 1.0, 1.5, 2, 2.5, 3])
-
-    # A 10x10 matrix
-    shape = (10, 10)
-
-    coo = coo_array((weights, (rows, cols)), shape=shape)
-
-    node = nir.SparseConv2D(rows=coo.row, cols=coo.col, weights=coo.data, shape=shape)
-    assert np.allclose(rows, node.rows)
-    assert np.allclose(cols, node.cols)
-    assert np.allclose(weights, node.weights)
-    assert np.allclose(shape, node.shape)
 
 
 def test_cuba_li():
