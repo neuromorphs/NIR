@@ -20,9 +20,9 @@ def test_has_NIRNode():
 
 
 def test_input_output_type_mutable():
-    """The inherited input_type/output_type fields are populated in __post_init__
-    and must remain writable from the outside (graph type inference reassigns them
-    and mutates their keys in place)."""
+    """The inherited input_type/output_type fields are populated in __post_init__ and
+    must remain writable from the outside (graph type inference reassigns them and
+    mutates their keys in place)."""
     node = mock_affine(2, 3)
 
     # Mutate an existing key in place
@@ -198,11 +198,8 @@ def test_conv2d_same():
     assert np.allclose(nir_network.nodes["conv2d"].output_type["output"], [1, 3, 3])
 
 
-<<<<<<< HEAD
 def test_sparse_conv2d():
-    """
-    Simple test for the SparseConv2D node type.
-    """
+    """Simple test for the SparseConv2D node type."""
 
     # Create a COO array.
     rows = np.array([0, 0, 0, 1, 1, 2], dtype=np.uint32)
@@ -219,7 +216,8 @@ def test_sparse_conv2d():
     assert np.allclose(cols, node.cols)
     assert np.allclose(weights, node.weights)
     assert np.allclose(shape, node.shape)
-=======
+
+
 @pytest.mark.parametrize(
     "input_shape, kernel, padding, stride, dilation, expected",
     [
@@ -266,7 +264,6 @@ def test_conv2d_non_square_kernel(
     )
     assert np.array_equal(graph.nodes["conv"].output_type["output"], expected)
     assert np.array_equal(graph.output_type["output"], expected)
->>>>>>> main
 
 
 def test_cuba_li():
