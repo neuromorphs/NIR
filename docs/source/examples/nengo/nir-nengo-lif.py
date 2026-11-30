@@ -35,7 +35,9 @@ def nir_to_nengo(n, swap_linear_order=False):
                     n_neurons=N,
                     dimensions=1,
                     label=f"LIF {i}",
-                    neuron_type=nengo.RegularSpiking(nengo.LIFRate(tau_rc=obj.tau[0], tau_ref=0)),
+                    neuron_type=nengo.RegularSpiking(
+                        nengo.LIFRate(tau_rc=obj.tau[0], tau_ref=0)
+                    ),
                     # neuron_type=nengo.LIF(tau_rc=obj.tau[0], tau_ref=0),
                     gain=np.ones(N),
                     bias=np.zeros(N),
