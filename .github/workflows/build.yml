@@ -19,10 +19,11 @@ jobs:
         uses: actions/setup-python@v4
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Instal HDF5 deps
+      - name: Instal HDF5 deps (no h5py wheel for 3.15 yet)
+        if: matrix.python-version == '3.15'
         run: |
-          apt-get update
-          apt-get install -y libhdf5-dev
+          sudo apt-get update
+          sudo apt-get install -y libhdf5-dev
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
