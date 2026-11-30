@@ -9,10 +9,9 @@ from nir.ir import NIRGraph, NIRNode
 
 @dataclass
 class TimeGriddedData:
-    """
-    Either boolean entries indicate whether a binary event is present at a
-    particular time step, or a real-valued signal provides the measurement
-    of a quantity (e.g. the membrane potential).
+    """Either boolean entries indicate whether a binary event is present at a particular
+    time step, or a real-valued signal provides the measurement of a quantity (e.g. the
+    membrane potential).
 
     Arguments
     ---------
@@ -91,10 +90,9 @@ class TimeGriddedData:
 
 @dataclass
 class EventData:
-    """
-    Event-based data represented as a list of event indices and their
-    corresponding timestamps. Each event is discrete and carries no magnitude;
-    it is defined solely by its occurrence at a certain time.
+    """Event-based data represented as a list of event indices and their corresponding
+    timestamps. Each event is discrete and carries no magnitude; it is defined solely by
+    its occurrence at a certain time.
 
     Arguments
     ---------
@@ -151,9 +149,7 @@ class EventData:
 
 @dataclass
 class ValuedEventData(EventData):
-    """
-    Valued event-based data as a list of event indices, event times and event
-    values.
+    """Valued event-based data as a list of event indices, event times and event values.
 
     Parameters
     ----------
@@ -179,9 +175,8 @@ class ValuedEventData(EventData):
         self,
         dt: float,  # pylint: disable=invalid-name
     ) -> TimeGriddedData:
-        """
-        Currently, the values are assigned directly to the corresponding time
-        steps without any interpolation.
+        """Currently, the values are assigned directly to the corresponding time steps
+        without any interpolation.
 
         Parameters
         ----------
@@ -205,9 +200,8 @@ class ValuedEventData(EventData):
 
 @dataclass
 class NIRNodeData:
-    """
-    Dictionary of EventData or TimeGriddedData where each entry represents an
-    observable (e.g., spikes, voltages) of a corresponding NIRNode
+    """Dictionary of EventData or TimeGriddedData where each entry represents an
+    observable (e.g., spikes, voltages) of a corresponding NIRNode.
 
     Arguments
     ---------
@@ -230,17 +224,14 @@ class NIRNodeData:
         self.observables[idx] = val
 
     def check_observables(self, node: NIRNode):
-        """
-        Check that the shapes of the observables match the node's output shapes
-        """
+        """Check that the shapes of the observables match the node's output shapes."""
         output_shape = node.output_type["output"]
         return all(obs.n_neurons == output_shape for obs in self.observables.values())
 
 
 @dataclass
 class NIRGraphData:
-    """
-    Dictionary of NIRNodeData where each entry represents a NIRNode of a
+    """Dictionary of NIRNodeData where each entry represents a NIRNode of a
     corresponding NIRGraph with its observables.
 
     Arguments
@@ -262,9 +253,7 @@ class NIRGraphData:
         self.nodes[idx] = val
 
     def check_nodes(self, graph: NIRGraph):
-        """
-        Check if the nodes in NIRData are a subset of the nodes in the NIRGraph
-        """
+        """Check if the nodes in NIRData are a subset of the nodes in the NIRGraph."""
 
         for key, node in self.nodes.items():
             if key not in graph.nodes:

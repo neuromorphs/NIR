@@ -168,10 +168,9 @@ class NIRGraph(NIRNode):
     def validate_structure(self):
         """Validate the structural integrity of the graph.
 
-        Checks that all edge endpoints reference existing nodes and flags
-        duplicate edges. Called at the start of infer_types() so that
-        structural problems surface as clear errors rather than confusing
-        type inference failures.
+        Checks that all edge endpoints reference existing nodes and flags duplicate
+        edges. Called at the start of infer_types() so that structural problems surface
+        as clear errors rather than confusing type inference failures.
 
         Raises ValueError with a specific message for each violation.
         """
