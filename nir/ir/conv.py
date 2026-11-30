@@ -152,9 +152,9 @@ class SparseConv2D(NIRNode):
     # Rows, columns and values that define the fan-in.
     # Suitable for use with the COO format,
     # which can be subsequently converted to other formats.
-    rows: np.ndarray # 1D, dense, np.uint32
-    cols: np.ndarray # 1D, dense, np.uint32
-    weights: np.ndarray # 1D, dense, np.float32
+    rows: np.ndarray  # 1D, dense, np.uint32
+    cols: np.ndarray  # 1D, dense, np.uint32
+    weights: np.ndarray  # 1D, dense, np.float32
 
     # Shape of the fan-in sparse matrix.
     shape: tuple[int, int]
@@ -176,5 +176,6 @@ class SparseConv2D(NIRNode):
         self.cols = self.cols.astype(np.uint32)
 
         assert self.rows.size == self.cols.size == self.weights.size
-        assert len(self.rows.shape) == len(self.cols.shape) == len(self.weights.shape) == 1
-    
+        assert (
+            len(self.rows.shape) == len(self.cols.shape) == len(self.weights.shape) == 1
+        )
