@@ -55,6 +55,5 @@ dev = [
     "pytest>=8.3.5",
     "ruff>=0.9.9",
     "sphinx>=7.4.7",
+    "scipy>=1.18.0"
 ]
-sparse = ["scipy>=1.18.0"]
-all = [{ include-group = "dev" }, { include-group = "sparse" }]
