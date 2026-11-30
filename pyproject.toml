@@ -1,5 +1,8 @@
 [build-system]
-requires = ["setuptools>=60", "setuptools-scm>=8.0"]
+requires = [
+  "setuptools>=77",  # PEP 639 license expression support
+  "setuptools-scm>=8.0"
+]
 
 [project]
 name = "nir"
@@ -14,12 +17,13 @@ authors = [
     { name = "Sadique Sheik", email = "sadique.sheik@synsense.ai" },
 ]
 readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 keywords = ["neuromorphic", "intermediate", "representation"]
 classifiers = [
     "Development Status :: 1 - Planning",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: BSD License",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Information Analysis",
@@ -27,8 +31,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Physics",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-dependencies = ["numpy", "h5py"]
-dynamic = ["version"] # Version number read from __init__.py
+dependencies = [ "numpy", "h5py" ]
+dynamic = ["version"] # Derived from git tags by setuptools-scm
 requires-python = ">=3.11"
 
 [project.urls]
