@@ -119,7 +119,9 @@ def nengo_to_nir(model):
         if conn.synapse is not None:
             assert isinstance(conn.synapse, nengo.synapses.Lowpass)
             N = conn.size_out
-            ir = nir.LI(tau=np.tile(conn.synapse.tau, N), r=np.tile(1, N), v_leak=np.tile(0, N))
+            ir = nir.LI(
+                tau=np.tile(conn.synapse.tau, N), r=np.tile(1, N), v_leak=np.tile(0, N)
+            )
             nir_nodes.append(ir)
             nir_edges.append((source_index, len(nir_nodes) - 1))
             source_index = len(nir_nodes) - 1
@@ -151,7 +153,9 @@ def nir_to_nengo(n):
                     n_neurons=N,
                     dimensions=1,
                     label=f"LIF {i}",
-                    neuron_type=nengo.RegularSpiking(nengo.LIFRate(tau_rc=obj.tau[0], tau_ref=0)),
+                    neuron_type=nengo.RegularSpiking(
+                        nengo.LIFRate(tau_rc=obj.tau[0], tau_ref=0)
+                    ),
                     # neuron_type=nengo.LIF(tau_rc=obj.tau[0], tau_ref=0),
                     gain=np.ones(N),
                     bias=np.zeros(N),

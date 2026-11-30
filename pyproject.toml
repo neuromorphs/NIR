@@ -32,7 +32,7 @@ classifiers = [
 ]
 dependencies = [ "numpy", "h5py" ]
 dynamic = ["version"] # Version number read from __init__.py
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [project.urls]
 homepage = "https://github.com/neuromorphs/nir"
@@ -46,16 +46,18 @@ testpaths = ["tests"]
 find={include = ["nir*"]}
 
 [tool.ruff]
-line-length = 100
+# Match black's default, so ruff's import sorting and black agree on wrapping
+line-length = 88
+lint.extend-select = ["I"]  # isort, replacing the standalone isort hook
 lint.per-file-ignores = {"docs/conf.py" = ["E402"]}
 exclude  = ["paper/"]
 extend-exclude = ["*.ipynb"]
 
 [dependency-groups]
 dev = [
-    "black==25.1.0",
+    "black==26.10.1",
     "pre-commit>=4.1.0",
     "pytest>=8.3.5",
-    "ruff>=0.9.9",
+    "ruff==0.17.6",
     "sphinx>=7.4.7",
 ]

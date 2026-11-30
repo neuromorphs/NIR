@@ -15,9 +15,9 @@ def test_has_NIRNode():
 
 
 def test_input_output_type_mutable():
-    """The inherited input_type/output_type fields are populated in __post_init__
-    and must remain writable from the outside (graph type inference reassigns them
-    and mutates their keys in place)."""
+    """The inherited input_type/output_type fields are populated in __post_init__ and
+    must remain writable from the outside (graph type inference reassigns them and
+    mutates their keys in place)."""
     node = mock_affine(2, 3)
 
     # Mutate an existing key in place
