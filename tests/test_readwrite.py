@@ -372,6 +372,61 @@ def test_read_without_type_check():
     )
 
 
+# Every node type nir.read can rebuild, taken from the registry used by
+# dict2NIRNode. NIRGraph is left out: graphs are covered by the other tests.
+SINGLE_NODE_TYPES = sorted(set(nir.ir.__all_ir) - {"NIRGraph"})
+
+# One valid instance per type. The constructor arguments cannot be derived from
+# the class alone (shapes must be consistent), so they are listed here, and
+# test_single_node_examples_cover_all_types fails when a new type has none.
+SINGLE_NODE_EXAMPLES = {
+    "Affine": lambda: nir.Affine(np.ones((3, 2)), np.ones(3)),
+    "AvgPool2d": lambda: nir.AvgPool2d(
+        np.array([2, 2]), np.array([2, 2]), np.array([0, 0])
+    ),
+    "Conv1d": lambda: nir.Conv1d(8, np.ones((4, 2, 3)), 1, 0, 1, 1, np.zeros(4)),
+    "Conv2d": lambda: nir.Conv2d(
+        (8, 8), np.ones((4, 2, 3, 3)), 1, "same", 1, 1, np.zeros(4)
+    ),
+    "CubaLI": lambda: nir.CubaLI(*[np.ones(2)] * 4),
+    "CubaLIF": lambda: nir.CubaLIF(*[np.ones(2)] * 5),
+    "Delay": lambda: nir.Delay(np.ones(2)),
+    "Flatten": lambda: nir.Flatten(np.array([2, 3]), start_dim=0),
+    "I": lambda: nir.I(np.ones(2)),
+    "IF": lambda: nir.IF(np.ones(2), np.ones(2)),
+    "Input": lambda: nir.Input(np.array([2])),
+    "LI": lambda: nir.LI(*[np.ones(2)] * 3),
+    "LIF": lambda: nir.LIF(*[np.ones(2)] * 4),
+    "Linear": lambda: nir.Linear(np.ones((3, 2))),
+    "Output": lambda: nir.Output(np.array([2])),
+    "Scale": lambda: nir.Scale(np.ones(2)),
+    "SumPool2d": lambda: nir.SumPool2d(
+        np.array([2, 2]), np.array([2, 2]), np.array([0, 0])
+    ),
+    "Threshold": lambda: nir.Threshold(np.ones(2)),
+}
+
+
+def test_single_node_examples_cover_all_types():
+    assert sorted(SINGLE_NODE_EXAMPLES) == SINGLE_NODE_TYPES
+
+
+@pytest.mark.parametrize("type_check", [True, False])
+@pytest.mark.parametrize("node_type", SINGLE_NODE_TYPES)
+def test_read_single_node(tmp_path, node_type, type_check):
+    # A node that is not a graph can be written, so it must be readable as well
+    node = SINGLE_NODE_EXAMPLES[node_type]()
+    assert type(node).__name__ == node_type
+    path = tmp_path / "node.nir"
+    nir.write(path, node)
+    node2 = nir.read(path, type_check=type_check)
+    assert type(node2) is type(node)
+    expected, actual = node.to_dict(), node2.to_dict()
+    assert actual.keys() == expected.keys()
+    for key, value in expected.items():
+        assert np.array_equal(actual[key], value), key
+
+
 def test_serialize_deserialize_data():
     graph_data = nir.NIRGraphData(
         nodes={
