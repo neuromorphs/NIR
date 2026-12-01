@@ -151,8 +151,12 @@ supported = {}
 for name in primitives:
     supported[name] = {}
     for lib_name, _, _, _ in GITHUB_RAW_URLS:
-        from_supported = is_supported(name, converter_contents.get(f"{lib_name}_from_nir", ""))
-        to_supported = is_supported(name, converter_contents.get(f"{lib_name}_to_nir", ""))
+        from_supported = is_supported(
+            name, converter_contents.get(f"{lib_name}_from_nir", "")
+        )
+        to_supported = is_supported(
+            name, converter_contents.get(f"{lib_name}_to_nir", "")
+        )
         if from_supported and to_supported:
             supported[name][lib_name] = "⟷"
         elif from_supported:
@@ -171,7 +175,11 @@ header = "| Primitive | " + " | ".join(libs) + " |"
 separator = "|-----------|" + "|".join([":-----:" for _ in libs]) + "|"
 rows = []
 for primitive in primitives:
-    row = f"| {primitive} | " + " | ".join([supported[primitive][lib] for lib in libs]) + " |"
+    row = (
+        f"| {primitive} | "
+        + " | ".join([supported[primitive][lib] for lib in libs])
+        + " |"
+    )
     rows.append(row)
 dynamic_md = "\n".join([header, separator] + rows)
 
@@ -193,7 +201,9 @@ with open("docs/source/supported_primitives.md", "w", encoding="utf-8") as f:
 
 for lib in libs:
     with open(
-        f"docs/tmp/examples/{lib.lower()}/supported_primitives.md", "w", encoding="utf-8"
+        f"docs/tmp/examples/{lib.lower()}/supported_primitives.md",
+        "w",
+        encoding="utf-8",
     ) as f:
         support_to_nir = any(supported[p][lib] in ["←", "⟷"] for p in primitives)
         support_from_nir = any(supported[p][lib] in ["→", "⟷"] for p in primitives)
@@ -208,9 +218,13 @@ for lib in libs:
                 lib_md += f"\n- {primitive}"
 
         if support_from_nir:
-            lib_md += "\n\nThis library supports conversion of the following nodes from NIR:"
+            lib_md += (
+                "\n\nThis library supports conversion of the following nodes from NIR:"
+            )
         else:
-            lib_md += "\n\nThis library does not support conversion of any nodes from NIR."
+            lib_md += (
+                "\n\nThis library does not support conversion of any nodes from NIR."
+            )
         for primitive in primitives:
             if supported[primitive][lib] in ["→", "⟷"]:
                 lib_md += f"\n- {primitive}"
