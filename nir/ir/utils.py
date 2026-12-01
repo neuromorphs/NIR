@@ -90,8 +90,10 @@ def calc_flatten_output(input_shape: Sequence[int], start_dim: int, end_dim: int
 def _index_tuple(tuple: int | Sequence[int], index: int) -> np.ndarray:
     """If the input is a tuple/array, index it.
 
-    Otherwise, return it as-is.
+    A scalar (int or 0-d array) is used for every dimension, as a 1-element array.
     """
+    if isinstance(tuple, np.ndarray) and tuple.ndim == 0:
+        return tuple.reshape(1)
     if isinstance(tuple, np.ndarray):
         return tuple[index]
     elif isinstance(tuple, Sequence):

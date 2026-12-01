@@ -711,6 +711,39 @@ def test_conv1d_type_inference():
         assert np.array_equal(graph.output_type["output"], np.array([1, 61])), name
 
 
+@pytest.mark.parametrize("pool", [nir.AvgPool2d, nir.SumPool2d])
+def test_pool_type_inference_zero_dim_arguments(pool):
+    # A 0-d array is a scalar, like the int it holds
+    graph = nir.NIRGraph(
+        nodes={
+            "input": nir.Input(input_type=np.array([1, 64, 64])),
+            "pool": pool(
+                kernel_size=np.array(2), stride=np.array(2), padding=np.array(0)
+            ),
+            "output": nir.Output(output_type=None),
+        },
+        edges=[("input", "pool"), ("pool", "output")],
+    )
+    assert np.array_equal(graph.output_type["output"], np.array([1, 32, 32]))
+
+
+@pytest.mark.parametrize("argument", ["stride", "padding", "dilation"])
+def test_conv_zero_dim_arguments(argument):
+    # A 0-d array is a scalar, like the int it holds
+    kwargs = {"stride": 2, "padding": 1, "dilation": 1}
+    expected1 = nir.Conv1d(8, np.ones((2, 1, 3)), groups=1, bias=np.zeros(2), **kwargs)
+    expected2 = nir.Conv2d(
+        (8, 8), np.ones((2, 1, 3, 3)), groups=1, bias=np.zeros(2), **kwargs
+    )
+    kwargs[argument] = np.array(kwargs[argument])
+    conv1 = nir.Conv1d(8, np.ones((2, 1, 3)), groups=1, bias=np.zeros(2), **kwargs)
+    conv2 = nir.Conv2d(
+        (8, 8), np.ones((2, 1, 3, 3)), groups=1, bias=np.zeros(2), **kwargs
+    )
+    assert np.array_equal(conv1.output_type["output"], expected1.output_type["output"])
+    assert np.array_equal(conv2.output_type["output"], expected2.output_type["output"])
+
+
 def test_graph_input_output_type_inference():
     graphs = {
         "inferred Input and Output nodes": nir.NIRGraph(
