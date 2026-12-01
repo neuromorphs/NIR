@@ -8,13 +8,13 @@ requires = [
 name = "nir"
 description = "Neuromorphic Intermediate Representation"
 authors = [
-  { name = "Steven Abreu", email = "s.abreu@rug.nl" },
-  { name = "Felix Bauer", email = "felix.bauer@synsense.ai" },
-  { name = "Jason Eshraghian", email = "jeshragh@ucsc.edu" },
-  { name = "Matthias Jobst", email = "matthias.jobst2@tu-dresden.de" },
-  { name = "Gregor Lenz", email = "mail@lenzgregor.com" },
-  { name = "Jens Egholm Pedersen", email = "jens@jepedersen.dk" },
-  { name = "Sadique Sheik", email = "sadique.sheik@synsense.ai" },
+    { name = "Steven Abreu", email = "s.abreu@rug.nl" },
+    { name = "Felix Bauer", email = "felix.bauer@synsense.ai" },
+    { name = "Jason Eshraghian", email = "jeshragh@ucsc.edu" },
+    { name = "Matthias Jobst", email = "matthias.jobst2@tu-dresden.de" },
+    { name = "Gregor Lenz", email = "mail@lenzgregor.com" },
+    { name = "Jens Egholm Pedersen", email = "jens@jepedersen.dk" },
+    { name = "Sadique Sheik", email = "sadique.sheik@synsense.ai" },
 ]
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -44,7 +44,7 @@ testpaths = ["tests"]
 [tool.setuptools_scm]
 
 [tool.setuptools.packages]
-find={include = ["nir*"]}
+find = { include = ["nir*"] }
 
 [tool.ruff]
 # Match black's default, so ruff's import sorting and black agree on wrapping
@@ -61,4 +61,5 @@ dev = [
     "pytest>=8.3.5",
     "ruff==0.17.6",
     "sphinx>=7.4.7",
+    "scipy>=1.17.0",
 ]

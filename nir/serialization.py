@@ -47,6 +47,14 @@ def read_node(node: Any) -> nir.NIRNode:
             bias=node["bias"][()],
             **_read_metadata(node),
         )
+    elif node["type"][()] == b"SparseConv2d":
+        return nir.SarseConv2d(
+            rows=node["rows"][()],
+            cols=node["cols"][()],
+            weights=node["weights"][()],
+            shape=node["shape"][()],
+            **_read_metadata(node),
+        )
     elif node["type"][()] == b"SumPool2d":
         return nir.SumPool2d(
             kernel_size=node["kernel_size"][()],
