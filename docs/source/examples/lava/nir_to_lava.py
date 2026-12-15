@@ -56,9 +56,11 @@ def get_inport(lava_node):
 
 
 def _nir_node_to_lava(node: nir.NIRNode, import_config: ImportConfig):
-    """Convert a NIR node to a Lava node. May return a list of two Lava nodes, but only
-    in the case of a LIF node, which is preceded by a Dense node."""
+    """Convert a NIR node to a Lava node.
 
+    May return a list of two Lava nodes, but only in the case of a LIF node, which is
+    preceded by a Dense node.
+    """
     if isinstance(node, nir.LIF):
         dt = import_config.dt
         # voltage leak: dv = dt / tau
@@ -107,8 +109,9 @@ def _nir_node_to_lava(node: nir.NIRNode, import_config: ImportConfig):
 
 
 def import_from_nir_to_lava(graph: nir.NIRGraph, import_config: ImportConfig):
-    """Convert a NIR graph to a Lava graph. This only creates the nodes and edges,
-    not the input and output nodes.
+    """Convert a NIR graph to a Lava graph.
+
+    This only creates the nodes and edges, not the input and output nodes.
 
     Args:
         graph (nir.NIRGraph): The graph to convert
@@ -118,7 +121,6 @@ def import_from_nir_to_lava(graph: nir.NIRGraph, import_config: ImportConfig):
         start_nodes (List[str]): The start nodes in the graph
         end_nodes (List[str]): The end nodes in the graph
     """
-
     lava_nodes = {
         k: _nir_node_to_lava(n, import_config)
         for k, n in graph.nodes.items()
@@ -134,8 +136,16 @@ def import_from_nir_to_lava(graph: nir.NIRGraph, import_config: ImportConfig):
         elif isinstance(graph.nodes[dst], nir.Output):
             end_nodes.append(src)
         else:
-            src_node = lava_nodes[src][1] if isinstance(lava_nodes[src], list) else lava_nodes[src]
-            dst_node = lava_nodes[dst][0] if isinstance(lava_nodes[dst], list) else lava_nodes[dst]
+            src_node = (
+                lava_nodes[src][1]
+                if isinstance(lava_nodes[src], list)
+                else lava_nodes[src]
+            )
+            dst_node = (
+                lava_nodes[dst][0]
+                if isinstance(lava_nodes[dst], list)
+                else lava_nodes[dst]
+            )
             src_port = get_outport(src_node)
             dst_port = get_inport(dst_node)
             src_port.connect(dst_port)
@@ -167,9 +177,9 @@ class Flatten(torch.nn.Module):
 
 
 def _create_rnn_subgraph(graph: nir.NIRGraph, lif_nk: str, w_nk: str) -> nir.NIRGraph:
-    """Take a NIRGraph plus the node keys for a LIF and a W_rec, and return a new NIRGraph
-    which has the RNN subgraph replaced with a subgraph (i.e., a single NIRGraph node).
-    """
+    """Take a NIRGraph plus the node keys for a LIF and a W_rec, and return a new
+    NIRGraph which has the RNN subgraph replaced with a subgraph (i.e., a single
+    NIRGraph node)."""
     # NOTE: assuming that the LIF and W_rec have keys of form xyz.abc
     sg_key = lif_nk.split(".")[0]  # TODO: make this more general?
 
@@ -203,7 +213,9 @@ def _create_rnn_subgraph(graph: nir.NIRGraph, lif_nk: str, w_nk: str) -> nir.NIR
     return graph
 
 
-def _replace_rnn_subgraph_with_nirgraph(graph: nir.NIRGraph) -> tuple[nir.NIRGraph, int]:
+def _replace_rnn_subgraph_with_nirgraph(
+    graph: nir.NIRGraph,
+) -> tuple[nir.NIRGraph, int]:
     """Take a NIRGraph and replace any RNN subgraphs with a single NIRGraph node."""
     if len(set(graph.edges)) != len(graph.edges):
         print("[WARNING] duplicate edges found, removing")
@@ -250,11 +262,17 @@ def _parse_rnn_subgraph(graph: nir.NIRGraph) -> tuple[nir.NIRNode, nir.NIRNode, 
         input_node = next(n for n in sub_nodes if isinstance(n, nir.Input))
         output_node = next(n for n in sub_nodes if isinstance(n, nir.Output))
         lif_node = next(n for n in sub_nodes if isinstance(n, (nir.LIF, nir.CubaLIF)))
-        wrec_node = next(n for n in sub_nodes if isinstance(n, (nir.Affine, nir.Linear)))
+        wrec_node = next(
+            n for n in sub_nodes if isinstance(n, (nir.Affine, nir.Linear))
+        )
     except IndexError:
         raise ValueError("invalid RNN subgraph - could not find all required nodes")
-    lif_size = int(next(iter(input_node.input_type.values()))[0])  # NOTE: needed for lava-dl
-    assert lif_size == next(iter(output_node.output_type.values()))[0], "output size mismatch"
+    lif_size = int(
+        next(iter(input_node.input_type.values()))[0]
+    )  # NOTE: needed for lava-dl
+    assert (
+        lif_size == next(iter(output_node.output_type.values()))[0]
+    ), "output size mismatch"
     assert lif_size == lif_node.v_threshold.size, "lif size mismatch (v_threshold)"
     assert lif_size == wrec_node.weight.shape[0], "w_rec shape mismatch"
     assert lif_size == wrec_node.weight.shape[1], "w_rec shape mismatch"
@@ -286,7 +304,9 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
         if debug_conv:
             print(f"Conv2d with weights of shape {node.weight.shape}:")
             print(f"\t{in_features} in, {out_features} out, kernel {kernel_size}")
-            print(f"\tstride {node.stride}, padding {node.padding}, dilation {node.dilation}")
+            print(
+                f"\tstride {node.stride}, padding {node.padding}, dilation {node.dilation}"
+            )
             print(f"\tgroups {node.groups}")
         conv_synapse_params = {
             "in_features": in_features,
@@ -306,7 +326,9 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
 
     elif isinstance(node, nir.SumPool2d):
         if debug_pool:
-            print(f"SumPool2d: kernel {node.kernel_size} pad {node.padding}, stride {node.stride}")
+            print(
+                f"SumPool2d: kernel {node.kernel_size} pad {node.padding}, stride {node.stride}"
+            )
         pool_synapse_params = {
             "kernel_size": node.kernel_size,
             "stride": node.stride,
@@ -319,8 +341,12 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
         return slayer.synapse.Pool(**pool_synapse_params)
 
     elif isinstance(node, nir.IF):
-        assert len(np.unique(node.v_threshold)) == 1, "v_threshold must be the same for all neurons"
-        assert len(np.unique(node.r)) == 1, "resistance must be the same for all neurons"
+        assert (
+            len(np.unique(node.v_threshold)) == 1
+        ), "v_threshold must be the same for all neurons"
+        assert (
+            len(np.unique(node.r)) == 1
+        ), "resistance must be the same for all neurons"
         v_thr = np.unique(node.v_threshold)[0]
         resistance = np.unique(node.r)[0]
         v_thr_eff = v_thr * resistance * scale_v_thr
@@ -343,7 +369,9 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
         # return slayer.neuron.alif.Neuron(**alif_neuron_params)
 
     elif isinstance(node, nir.Flatten):
-        start_dim = node.start_dim if node.start_dim > 0 else node.start_dim + 1  # NOTE: batch
+        start_dim = (
+            node.start_dim if node.start_dim > 0 else node.start_dim + 1
+        )  # NOTE: batch
         return Flatten(start_dim, node.end_dim)
 
     elif isinstance(node, nir.Affine):
@@ -360,10 +388,12 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
             pre_hook_fx=None,
         )
         dense.weight = torch.nn.Parameter(
-            data=torch.from_numpy(node.weight.reshape(dense.weight.shape)), requires_grad=True
+            data=torch.from_numpy(node.weight.reshape(dense.weight.shape)),
+            requires_grad=True,
         )
         dense.bias = torch.nn.Parameter(
-            data=torch.from_numpy(node.bias.reshape(node.weight.shape[0])), requires_grad=True
+            data=torch.from_numpy(node.bias.reshape(node.weight.shape[0])),
+            requires_grad=True,
         )
         return dense
 
@@ -391,7 +421,9 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
         # bias = node.v_leak * dt / node.tau_mem
 
         if not np.allclose(node.v_leak, 0):
-            raise AssertionError("v_leak not supported in CubaLIF")  # not yet in lava-dl?
+            raise AssertionError(
+                "v_leak not supported in CubaLIF"
+            )  # not yet in lava-dl?
         if not np.allclose(node.r, node.tau_mem / dt):
             raise AssertionError("r not supported in CubaLIF")
 
@@ -427,7 +459,9 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
         weight_pre = torch.eye(n_neurons).reshape(block.synapse.weight.shape)
         if not np.allclose(w_scale, 1.0):
             # TODO: make sure that dims match up
-            print(f"[warning] scaling weights according to w_in -> w_scale={w_scale[0]}")
+            print(
+                f"[warning] scaling weights according to w_in -> w_scale={w_scale[0]}"
+            )
             weight_pre = weight_pre * w_scale
         block.synapse.weight = torch.nn.Parameter(data=weight_pre, requires_grad=True)
         return block
@@ -441,17 +475,27 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
 
         elif isinstance(lif_node, nir.CubaLIF):
             # bias = lif_node.v_leak * dt / lif_node.tau_mem
-            assert np.allclose(lif_node.v_leak, 0), "v_leak not supported"  # not yet in lava-dl?
-            assert np.allclose(lif_node.r, lif_node.tau_mem / dt), "r not supported in CubaLIF"
+            assert np.allclose(
+                lif_node.v_leak, 0
+            ), "v_leak not supported"  # not yet in lava-dl?
+            assert np.allclose(
+                lif_node.r, lif_node.tau_mem / dt
+            ), "r not supported in CubaLIF"
 
             cur_decay = dt / lif_node.tau_syn
             vol_decay = dt / lif_node.tau_mem
             w_scale = lif_node.w_in * (dt / lif_node.tau_syn)
             vthr = lif_node.v_threshold
 
-            assert np.unique(cur_decay).size == 1, "CubaLIF cur_decay must be same for all neurons"
-            assert np.unique(vol_decay).size == 1, "CubaLIF vol_decay must be same for all neurons"
-            assert np.unique(vthr).size == 1, "CubaLIF v_thr must be same for all neurons"
+            assert (
+                np.unique(cur_decay).size == 1
+            ), "CubaLIF cur_decay must be same for all neurons"
+            assert (
+                np.unique(vol_decay).size == 1
+            ), "CubaLIF vol_decay must be same for all neurons"
+            assert (
+                np.unique(vthr).size == 1
+            ), "CubaLIF v_thr must be same for all neurons"
 
             rnn_block = slayer.block.cuba.Recurrent(
                 in_neurons=lif_size,
@@ -476,15 +520,21 @@ def _nir_node_to_lava_dl(node: nir.NIRNode, import_config: ImportConfig):
                 # TODO: make sure that dims match up
                 print(f"[warning] scaling pre weights for w_in -> w_scale={w_scale[0]}")
                 w_pre = w_pre * w_scale
-            rnn_block.input_synapse.weight = torch.nn.Parameter(data=w_pre, requires_grad=True)
+            rnn_block.input_synapse.weight = torch.nn.Parameter(
+                data=w_pre, requires_grad=True
+            )
 
             wrec_shape = rnn_block.recurrent_synapse.weight.shape
             wrec = torch.from_numpy(wrec_node.weight).reshape(wrec_shape)
-            rnn_block.recurrent_synapse.weight = torch.nn.Parameter(data=wrec, requires_grad=True)
+            rnn_block.recurrent_synapse.weight = torch.nn.Parameter(
+                data=wrec, requires_grad=True
+            )
 
             if isinstance(wrec_node, nir.Affine) and wrec_node.bias is not None:
                 bias = torch.from_numpy(wrec_node.bias).reshape(lif_size)
-                rnn_block.recurrent_synapse.bias = torch.nn.Parameter(data=bias, requires_grad=True)
+                rnn_block.recurrent_synapse.bias = torch.nn.Parameter(
+                    data=bias, requires_grad=True
+                )
 
             return rnn_block
 
@@ -518,7 +568,9 @@ def get_next_node_key(node_key, edges):
         return possible_next_node_keys[0]
 
 
-def import_from_nir_to_lava_dl(graph: nir.NIRGraph, import_config: ImportConfig, debug=False):
+def import_from_nir_to_lava_dl(
+    graph: nir.NIRGraph, import_config: ImportConfig, debug=False
+):
     # TODO (RNN addition): allow parsing of input and output nodes -> mapped to None
 
     # replace RNN subgraphs with NIRGraph nodes (i.e., subgraphs)
@@ -532,7 +584,9 @@ def import_from_nir_to_lava_dl(graph: nir.NIRGraph, import_config: ImportConfig,
         while get_next_node_key(node_key, graph.edges) is not None:
             node_key = get_next_node_key(node_key, graph.edges)
             node = graph.nodes[node_key]
-            assert node_key not in visited_node_keys, "cycling NIR graphs are not supported"
+            assert (
+                node_key not in visited_node_keys
+            ), "cycling NIR graphs are not supported"
             visited_node_keys.append(node_key)
             if debug:
                 print(f"node {node_key}: {type(node).__name__}")
@@ -544,7 +598,9 @@ def import_from_nir_to_lava_dl(graph: nir.NIRGraph, import_config: ImportConfig,
 
     else:
         # found RNN subgraphs, need to use NIRTorch to parse the network
-        net = nirtorch.load(graph, partial(_nir_node_to_lava_dl, import_config=import_config))
+        net = nirtorch.load(
+            graph, partial(_nir_node_to_lava_dl, import_config=import_config)
+        )
         return net
 
 
@@ -562,4 +618,6 @@ def import_from_nir(graph: nir.NIRGraph, import_config: ImportConfig = None):
     elif import_config.library_preference == LavaLibrary.LavaDl:
         return import_from_nir_to_lava_dl(graph, import_config)
     else:
-        raise ValueError(f"Unknown library preference: {import_config.library_preference}")
+        raise ValueError(
+            f"Unknown library preference: {import_config.library_preference}"
+        )

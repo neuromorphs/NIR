@@ -6,6 +6,11 @@ import pytest
 import nir
 from tests import mock_affine, mock_delay, mock_integrator, mock_linear, mock_output
 
+try:
+    from scipy.sparse import coo_array
+except ImportError:
+    coo_array = None
+
 
 def test_has_version():
     assert hasattr(nir, "version")
@@ -17,9 +22,9 @@ def test_has_NIRNode():
 
 
 def test_input_output_type_mutable():
-    """The inherited input_type/output_type fields are populated in __post_init__
-    and must remain writable from the outside (graph type inference reassigns them
-    and mutates their keys in place)."""
+    """The inherited input_type/output_type fields are populated in __post_init__ and
+    must remain writable from the outside (graph type inference reassigns them and
+    mutates their keys in place)."""
     node = mock_affine(2, 3)
 
     # Mutate an existing key in place
@@ -193,6 +198,39 @@ def test_conv2d_same():
         type_check=False,  # TODO: Add type check
     )
     assert np.allclose(nir_network.nodes["conv2d"].output_type["output"], [1, 3, 3])
+
+
+def test_sparse_conv2d():
+    """Simple test for the SparseConv2D node type."""
+
+    # FoV width & height
+    width = 128
+    height = 128
+
+    # Number of neurons
+    neurons = 100
+
+    # Sample size
+    samples = 500
+
+    # Row and column indices for the sparse matrix.
+    rows = np.random.choice(
+        np.arange(neurons, dtype=np.uint32), size=samples, replace=True
+    )
+    cols = np.random.choice(
+        np.arange(width * height, dtype=np.uint32), size=samples, replace=False
+    )
+    weights = np.random.rand(samples)
+
+    # A matrix of size (neurons, width * height)
+    shape = (neurons, width * height)
+    coo = coo_array((weights, (rows, cols)), shape=shape)
+
+    node = nir.SparseConv2D(rows=coo.row, cols=coo.col, weights=coo.data, shape=shape)
+    assert np.allclose(rows, node.rows)
+    assert np.allclose(cols, node.cols)
+    assert np.allclose(weights, node.weights)
+    assert np.allclose(shape, node.shape)
 
 
 @pytest.mark.parametrize(

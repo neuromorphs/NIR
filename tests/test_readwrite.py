@@ -293,10 +293,11 @@ def test_write_none_metadata():
     [
         nir.Conv1d(None, np.ones((4, 2, 3)), 1, 1, 1, 1, np.zeros(4)),
         nir.Conv2d(None, np.ones((4, 2, 3, 3)), 1, 1, 1, 1, np.zeros(4)),
+        nir.SparseConv2D(np.array([0, 1]), np.array([1, 2]), np.ones(2), None),
         nir.Input(input_type=None),
         nir.Output(output_type=None),
     ],
-    ids=["Conv1d", "Conv2d", "Input", "Output"],
+    ids=["Conv1d", "Conv2d", "SparseConv2D", "Input", "Output"],
 )
 def test_undefined_types_round_trip(node):
     # Undefined shapes are left out of the file and read back as undefined
@@ -311,6 +312,9 @@ def test_undefined_types_round_trip(node):
     if isinstance(node, (nir.Conv1d, nir.Conv2d)):
         assert node2.input_shape is None
         assert np.array_equal(node2.weight, node.weight)
+    if isinstance(node, nir.SparseConv2D):
+        assert node2.shape is None
+        assert np.array_equal(node2.weights, node.weights)
 
 
 def test_sum_pool_2d():

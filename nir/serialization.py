@@ -47,6 +47,14 @@ def read_node(node: Any) -> nir.NIRNode:
             bias=node["bias"][()],
             **_read_metadata(node),
         )
+    elif node["type"][()] == b"SparseConv2d":
+        return nir.SarseConv2d(
+            rows=node["rows"][()],
+            cols=node["cols"][()],
+            weights=node["weights"][()],
+            shape=node["shape"][()],
+            **_read_metadata(node),
+        )
     elif node["type"][()] == b"SumPool2d":
         return nir.SumPool2d(
             kernel_size=node["kernel_size"][()],
@@ -170,10 +178,9 @@ def hdf2dict(node: Any) -> dict[str, Any]:
 
 
 def read(filename: str | pathlib.Path, type_check: bool = True) -> nir.NIRGraph:
-    """Load a NIR from a HDF/conn5 file.
-    Attempts to read a NIRGraph from a file and pass in the key-value parameters to the
-    corresponding NIR nodes.
-    If either the reading or creation of nodes fail, the function will raise an exception.
+    """Load a NIR from a HDF/conn5 file. Attempts to read a NIRGraph from a file and
+    pass in the key-value parameters to the corresponding NIR nodes. If either the
+    reading or creation of nodes fail, the function will raise an exception.
 
     Arguments:
         filename (Union[str, Path]): The filename as either a string or pathlib Path.

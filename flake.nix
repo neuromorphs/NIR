@@ -9,20 +9,28 @@
       let pkgs = nixpkgs.legacyPackages.${system};
       in {
         devShells.default =
-          let pythonPackages = pkgs.python3Packages;
+          let
+            pythonPackages = pkgs.python3Packages;
+            # Wrapped, not added directly: pkgs.pre-commit propagates nixpkgs'
+            # pytest onto PYTHONPATH, which shadows the venv's pytest and breaks
+            # its console script. The wrapper exposes only the executable.
+            pre-commit = pkgs.writeShellScriptBin "pre-commit" ''
+              exec ${pkgs.pre-commit}/bin/pre-commit "$@"
+            '';
           in pkgs.mkShell rec {
             name = "impurePythonEnv";
             venvDir = "./.venv";
             buildInputs = [
               pythonPackages.python
               pythonPackages.venvShellHook
+              # Load-bearing: the PyPI numpy/h5py wheels in .venv need
+              # libstdc++.so.6, which is absent from the pure shell. These nix
+              # builds supply working C extensions and shadow the venv copies.
               pythonPackages.numpy
               pythonPackages.h5py
-              pythonPackages.black
-              pythonPackages.pytest
               pkgs.nodejs_24
               pkgs.uv
-              pkgs.ruff
+              pre-commit
               pkgs.autoPatchelfHook
             ];
             postVenvCreation = ''
@@ -32,6 +40,9 @@
             '';
             postShellHook = ''
               unset SOURCE_DATE_EPOCH
+              if [ -d .git ] && [ ! -f .git/hooks/pre-commit ]; then
+                pre-commit install
+              fi
             '';
           };
       }
