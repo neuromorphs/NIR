@@ -128,6 +128,61 @@ def test_simple_with_input_output():
     assert ir.edges == [("in", "w"), ("w", "out")]
 
 
+def _two_port_graph():
+    """A subgraph with two input ports (in0, in1) and two output ports (out0, out1)."""
+    return nir.NIRGraph(
+        nodes={
+            "in0": nir.Input(np.array([2])),
+            "in1": nir.Input(np.array([2])),
+            "out0": nir.Output(np.array([2])),
+            "out1": nir.Output(np.array([2])),
+        },
+        edges=[("in0", "out0"), ("in1", "out1")],
+    )
+
+
+# Specification of the supported edge shapes between node "a" and node "b".
+# NodeName/PortName are str, PortIndex is int.
+@pytest.mark.parametrize(
+    "edge",
+    [
+        # Node-to-Node: (NodeName, NodeName)
+        pytest.param(("a", "b"), id="node-to-node"),
+        # Single Port-to-Port Linear: (NodeName, NodeName, (PortName, PortName))
+        pytest.param(("a", "b", ("out0", "in0")), id="single-port-linear"),
+        # Many Port-to-Port Linear: (NodeName, NodeName, [(PortName, PortName)])
+        pytest.param(
+            ("a", "b", [("out0", "in0"), ("out1", "in1")]), id="many-port-linear"
+        ),
+        # Single Port-to-Port Map:
+        # (NodeName, NodeName, ((PortName, [PortIndex]), (PortName, [PortIndex])))
+        pytest.param(
+            ("a", "b", (("out0", [0, 1]), ("in0", [1, 0]))), id="single-port-map"
+        ),
+        # Many Port-to-Port Map:
+        # (NodeName, NodeName, [((PortName, [PortIndex]), (PortName, [PortIndex]))])
+        pytest.param(
+            (
+                "a",
+                "b",
+                [
+                    (("out0", [0, 1]), ("in0", [1, 0])),
+                    (("out1", [0]), ("in1", [0])),
+                ],
+            ),
+            id="many-port-map",
+        ),
+    ],
+)
+def test_edge_shapes(edge):
+    graph = nir.NIRGraph(
+        nodes={"a": _two_port_graph(), "b": _two_port_graph()},
+        edges=[edge],
+        type_check=False,  # TODO: type checks don't support multiple ports yet
+    )
+    assert graph.edges == [edge]
+
+
 def test_delay():
     d = mock_delay(3)
     ir = nir.NIRGraph(
