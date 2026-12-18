@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -65,6 +66,11 @@ class Conv1d(NIRNode):
             self.output_type = {
                 "output": np.array([self.weight.shape[0], *output_shape])
             }
+
+    @classmethod
+    def from_dict(cls, node: dict[str, Any]) -> "Conv1d":
+        # An undefined input_shape is not written to file, as HDF5 cannot store None
+        return super().from_dict({"input_shape": None, **node})
 
 
 @dataclass(eq=False)
@@ -133,6 +139,11 @@ class Conv2d(NIRNode):
                 "output": np.array([self.weight.shape[0], *output_shape])
             }
 
+    @classmethod
+    def from_dict(cls, node: dict[str, Any]) -> "Conv2d":
+        # An undefined input_shape is not written to file, as HDF5 cannot store None
+        return super().from_dict({"input_shape": None, **node})
+
 
 @dataclass(eq=False)
 class SparseConv2D(NIRNode):
@@ -179,3 +190,8 @@ class SparseConv2D(NIRNode):
         assert (
             len(self.rows.shape) == len(self.cols.shape) == len(self.weights.shape) == 1
         )
+
+    @classmethod
+    def from_dict(cls, node: dict[str, Any]) -> "SparseConv2D":
+        # An undefined shape is not written to file, as HDF5 cannot store None
+        return super().from_dict({"shape": None, **node})
