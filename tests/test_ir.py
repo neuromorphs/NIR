@@ -156,6 +156,69 @@ def test_simple_with_input_output():
     assert ir.edges == [("in", "w"), ("w", "out")]
 
 
+@pytest.mark.parametrize(
+    "edge, error",
+    [
+        # Linear Cases
+        pytest.param([("a", "c"), ("b", "d")], False, id="linear-nodewise"),
+        pytest.param(
+            [("a.output", "c.input"), ("b.output", "d.input")],
+            False,
+            id="linear-portwise",
+        ),
+        pytest.param(
+            [("a.output", "c.input"), ("b.output", "c.input")],
+            True,
+            id="linear-portwise-error-collide",
+        ),
+        # Mapping cases
+        pytest.param(
+            [
+                ("a.output.0", "c.input.1"),
+                ("a.output.1", "d.input.0"),
+                ("b.output.0", "c.input.0"),
+                ("b.output.1", "d.input.1"),
+            ],
+            False,
+            id="mapped-all",
+        ),
+        pytest.param(
+            [("a.output.0", "c.input.0"), ("a.output.1", "c.input.0")],
+            True,
+            id="mapped-error-collide",
+        ),
+        pytest.param(
+            [("a.output.0", "c.input.1"), ("a.output", "c.input")],
+            True,
+            id="mapped-error-mix",
+        ),
+    ],
+)
+def test_edge_shapes(edges, error):
+
+    # Example nodes
+    nodes = {
+        "a": nir.Input(np.array([2])),
+        "b": nir.Input(np.array([2])),
+        "c": nir.Output(np.array([2])),
+        "d": nir.Output(np.array([2])),
+    }
+
+    def build_graph():
+        return nir.NIRGraph(
+            nodes=nodes,
+            edges=edges,
+            type_check=True,  # TODO: type checks don't support multiple ports yet
+        )
+
+    if not error:
+        g = build_graph()
+        assert len(g.edges) > 0  # Placeholder, think of a condition later.
+    else:
+        with pytest.raises(ValueError):
+            build_graph()
+
+
 def test_delay():
     d = mock_delay(3)
     ir = nir.NIRGraph(
