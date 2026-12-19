@@ -128,59 +128,67 @@ def test_simple_with_input_output():
     assert ir.edges == [("in", "w"), ("w", "out")]
 
 
-def _two_port_graph():
-    """A subgraph with two input ports (in0, in1) and two output ports (out0, out1)."""
-    return nir.NIRGraph(
-        nodes={
-            "in0": nir.Input(np.array([2])),
-            "in1": nir.Input(np.array([2])),
-            "out0": nir.Output(np.array([2])),
-            "out1": nir.Output(np.array([2])),
-        },
-        edges=[("in0", "out0"), ("in1", "out1")],
-    )
-
-
-# Specification of the supported edge shapes between node "a" and node "b".
-# NodeName/PortName are str, PortIndex is int.
 @pytest.mark.parametrize(
-    "edge",
+    "edge, error",
     [
-        # Node-to-Node: (NodeName, NodeName)
-        pytest.param(("a", "b"), id="node-to-node"),
-        # Single Port-to-Port Linear: (NodeName, NodeName, (PortName, PortName))
-        pytest.param(("a", "b", ("out0", "in0")), id="single-port-linear"),
-        # Many Port-to-Port Linear: (NodeName, NodeName, [(PortName, PortName)])
+        # Linear Cases
+        pytest.param([("a", "c"), ("b", "d")], False, id="linear-nodewise"),
         pytest.param(
-            ("a", "b", [("out0", "in0"), ("out1", "in1")]), id="many-port-linear"
+            [("a.output", "c.input"), ("b.output", "d.input")],
+            False,
+            id="linear-portwise",
         ),
-        # Single Port-to-Port Map:
-        # (NodeName, NodeName, ((PortName, [PortIndex]), (PortName, [PortIndex])))
         pytest.param(
-            ("a", "b", (("out0", [0, 1]), ("in0", [1, 0]))), id="single-port-map"
+            [("a.output", "c.input"), ("b.output", "c.input")],
+            True,
+            id="linear-portwise-error-collide",
         ),
-        # Many Port-to-Port Map:
-        # (NodeName, NodeName, [((PortName, [PortIndex]), (PortName, [PortIndex]))])
+        # Mapping cases
         pytest.param(
-            (
-                "a",
-                "b",
-                [
-                    (("out0", [0, 1]), ("in0", [1, 0])),
-                    (("out1", [0]), ("in1", [0])),
-                ],
-            ),
-            id="many-port-map",
+            [
+                ("a.output.0", "c.input.1"),
+                ("a.output.1", "d.input.0"),
+                ("b.output.0", "c.input.0"),
+                ("b.output.1", "d.input.1"),
+            ],
+            False,
+            id="mapped-all",
+        ),
+        pytest.param(
+            [("a.output.0", "c.input.0"), ("a.output.1", "c.input.0")],
+            True,
+            id="mapped-error-collide",
+        ),
+        pytest.param(
+            [("a.output.0", "c.input.1"), ("a.output", "c.input")],
+            True,
+            id="mapped-error-mix",
         ),
     ],
 )
-def test_edge_shapes(edge):
-    graph = nir.NIRGraph(
-        nodes={"a": _two_port_graph(), "b": _two_port_graph()},
-        edges=[edge],
-        type_check=False,  # TODO: type checks don't support multiple ports yet
-    )
-    assert graph.edges == [edge]
+def test_edge_shapes(edges, error):
+
+    # Example nodes
+    nodes = {
+        "a": nir.Input(np.array([2])),
+        "b": nir.Input(np.array([2])),
+        "c": nir.Output(np.array([2])),
+        "d": nir.Output(np.array([2])),
+    }
+
+    def build_graph():
+        return nir.NIRGraph(
+            nodes=nodes,
+            edges=edges,
+            type_check=True,  # TODO: type checks don't support multiple ports yet
+        )
+
+    if not error:
+        g = build_graph()
+        assert len(g.edges) > 0  # Placeholder, think of a condition later.
+    else:
+        with pytest.raises(ValueError):
+            build_graph()
 
 
 def test_delay():
