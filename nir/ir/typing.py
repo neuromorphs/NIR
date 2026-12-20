@@ -12,11 +12,7 @@ PortIndex = NewType("PortIndex", np.ndarray)
 Ports = dict[PortName, PortShape]
 
 # Edge Types
-EdgeLinear = tuple[tuple[NodeName, PortName], tuple[NodeName, PortName]]
-EdgeMapped = tuple[
-    tuple[NodeName, PortName, PortIndex], tuple[NodeName, PortName, PortIndex]
-]
-Edge = EdgeLinear | EdgeMapped
+Edge = tuple[str, str]
 Edges = list[Edge]
 
 # Nodes are uniquely named computational units
