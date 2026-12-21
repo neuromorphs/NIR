@@ -4,6 +4,11 @@ import pytest
 import nir
 from tests import mock_affine, mock_delay, mock_integrator, mock_linear, mock_output
 
+try:
+    from scipy.sparse import coo_array
+except ImportError:
+    coo_array = None
+
 
 def test_has_version():
     assert hasattr(nir, "version")
@@ -15,9 +20,9 @@ def test_has_NIRNode():
 
 
 def test_input_output_type_mutable():
-    """The inherited input_type/output_type fields are populated in __post_init__
-    and must remain writable from the outside (graph type inference reassigns them
-    and mutates their keys in place)."""
+    """The inherited input_type/output_type fields are populated in __post_init__ and
+    must remain writable from the outside (graph type inference reassigns them and
+    mutates their keys in place)."""
     node = mock_affine(2, 3)
 
     # Mutate an existing key in place
@@ -107,6 +112,34 @@ def test_nested():
     ]
 
 
+class _CountingArray(np.ndarray):
+    """Array that counts how many times it is deep-copied."""
+
+    deep_copies = 0
+
+    def __deepcopy__(self, memo):
+        _CountingArray.deep_copies += 1
+        return super().__deepcopy__(memo)
+
+
+@pytest.mark.parametrize("depth", [0, 1, 2])
+def test_graph_to_dict_copies_weights_once(depth):
+    weight = np.ones((2, 3)).view(_CountingArray)
+    graph = nir.NIRGraph.from_list(nir.Linear(weight=weight))
+    for _ in range(depth):
+        graph = nir.NIRGraph.from_list(graph)
+    _CountingArray.deep_copies = 0
+
+    graph_dict = graph.to_dict()
+
+    assert _CountingArray.deep_copies == 1
+    for _ in range(depth):
+        graph_dict = graph_dict["nodes"]["nirgraph"]
+    copied = graph_dict["nodes"]["linear"]["weight"]
+    assert np.array_equal(copied, weight)
+    assert not np.shares_memory(copied, weight)
+
+
 def test_simple_with_input_output():
     a = mock_affine(3, 3)
     ir = nir.NIRGraph(
@@ -193,6 +226,39 @@ def test_conv2d_same():
     assert np.allclose(nir_network.nodes["conv2d"].output_type["output"], [1, 3, 3])
 
 
+def test_sparse_conv2d():
+    """Simple test for the SparseConv2D node type."""
+
+    # FoV width & height
+    width = 128
+    height = 128
+
+    # Number of neurons
+    neurons = 100
+
+    # Sample size
+    samples = 500
+
+    # Row and column indices for the sparse matrix.
+    rows = np.random.choice(
+        np.arange(neurons, dtype=np.uint32), size=samples, replace=True
+    )
+    cols = np.random.choice(
+        np.arange(width * height, dtype=np.uint32), size=samples, replace=False
+    )
+    weights = np.random.rand(samples)
+
+    # A matrix of size (neurons, width * height)
+    shape = (neurons, width * height)
+    coo = coo_array((weights, (rows, cols)), shape=shape)
+
+    node = nir.SparseConv2D(rows=coo.row, cols=coo.col, weights=coo.data, shape=shape)
+    assert np.allclose(rows, node.rows)
+    assert np.allclose(cols, node.cols)
+    assert np.allclose(weights, node.weights)
+    assert np.allclose(shape, node.shape)
+
+
 @pytest.mark.parametrize(
     "input_shape, kernel, padding, stride, dilation, expected",
     [
@@ -275,6 +341,14 @@ def test_linear():
     assert np.allclose(ir.nodes["a"].weight, a.weight)
     assert np.allclose(ir.nodes["b"].weight, b.weight)
     assert ("a", "b") in ir.edges
+
+
+def test_linear_types_are_arrays():
+    for node in (mock_linear(3, 2), mock_affine(3, 2)):
+        assert isinstance(node.input_type["input"], np.ndarray)
+        assert isinstance(node.output_type["output"], np.ndarray)
+        assert np.array_equal(node.input_type["input"], [3])
+        assert np.array_equal(node.output_type["output"], [2])
 
 
 def test_flatten():
@@ -365,6 +439,18 @@ def test_from_list_tuple_or_list():
     assert len(nir.NIRGraph.from_list(tuple(nodes)).nodes) == 4
     assert len(nir.NIRGraph.from_list(nodes[0], nodes[1]).edges) == 3
     assert len(nir.NIRGraph.from_list(nodes[0], nodes[1]).edges) == 3
+
+
+def test_from_list_empty():
+    with pytest.raises(ValueError, match="empty"):
+        nir.NIRGraph.from_list()
+    with pytest.raises(ValueError, match="empty"):
+        nir.NIRGraph.from_list([])
+
+
+def test_graph_from_dict_wrong_type_message():
+    with pytest.raises(AssertionError, match="different type Input"):
+        nir.NIRGraph.from_dict({"type": "Input", "nodes": {}, "edges": []})
 
 
 def test_graph_from_dict_type_checked():
@@ -649,6 +735,23 @@ def test_conv2d_type_inference():
         ), name
         assert np.array_equal(graph.input_type["input"], np.array([1, 64, 64])), name
         assert np.array_equal(graph.output_type["output"], np.array([1, 61, 61])), name
+
+
+def test_conv2d_numpy_integer_arguments():
+    # Scalars read from numpy arrays are np.integer, not int
+    conv = nir.Conv2d(
+        input_shape=(8, 8),
+        weight=np.ones((4, 2, 3, 3)),
+        stride=np.int64(2),
+        padding=np.int64(1),
+        dilation=np.int64(1),
+        groups=1,
+        bias=np.zeros(4),
+    )
+    assert conv.stride == (2, 2)
+    assert conv.padding == (1, 1)
+    assert conv.dilation == (1, 1)
+    assert np.array_equal(conv.output_type["output"], [4, 4, 4])
 
 
 def test_conv1d_type_inference():

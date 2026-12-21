@@ -1,5 +1,6 @@
+import copy
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
 
 import numpy as np
@@ -82,6 +83,9 @@ class NIRGraph(NIRNode):
             counts[basename] += 1
             return name
 
+        if len(nodes) == 0:
+            raise ValueError("Cannot create a graph from an empty list of nodes")
+
         counts = Counter()
         if not isinstance(nodes[0], Input):
             node_dict = {"input": Input(input_type=nodes[0].input_type)}
@@ -134,8 +138,15 @@ class NIRGraph(NIRNode):
         }
 
     def to_dict(self) -> dict[str, Any]:
-        ret = super().to_dict()
+        # Not built from NIRNode.to_dict: asdict() would deep-copy every node,
+        # weights included, only for the copy to be replaced by the node dicts.
+        ret = {
+            f.name: copy.deepcopy(getattr(self, f.name))
+            for f in fields(self)
+            if f.name not in ("input_type", "output_type", "nodes")
+        }
         ret["nodes"] = {k: n.to_dict() for k, n in self.nodes.items()}
+        ret["type"] = type(self).__name__
         return ret
 
     @classmethod
@@ -149,14 +160,20 @@ class NIRGraph(NIRNode):
         assert "edges" in kwargs, "The incoming dictionary must hade a 'edges' entry"
         # Assert that the type is well-formed
         if "type" in kwargs:
-            assert (
-                kwargs["type"] == "NIRGraph"
-            ), "You are calling NIRGraph.from_dict with a different type "
-            f"{type}. Either remove the entry or use <Specific NIRNode>.from_dict, such as Input.from_dict"
+            assert kwargs["type"] == "NIRGraph", (
+                "You are calling NIRGraph.from_dict with a different type "
+                f"{kwargs['type']}. Either remove the entry or use <Specific NIRNode>.from_dict, such as Input.from_dict"
+            )
         kwargs_local["type"] = "NIRGraph"
 
+        # Forward type_check to the subgraphs, which would otherwise be checked
+        # by default even when the caller disabled type checking
+        type_check = kwargs_local.get("type_check", True)
         kwargs_local["nodes"] = {
-            k: dict2NIRNode(n) for k, n in kwargs_local["nodes"].items()
+            k: dict2NIRNode(
+                {**n, "type_check": type_check} if n.get("type") == "NIRGraph" else n
+            )
+            for k, n in kwargs_local["nodes"].items()
         }
         # h5py deserializes edges into a numpy array of type bytes and dtype=object,
         # hence using ensure_str here
@@ -168,10 +185,9 @@ class NIRGraph(NIRNode):
     def validate_structure(self):
         """Validate the structural integrity of the graph.
 
-        Checks that all edge endpoints reference existing nodes and flags
-        duplicate edges. Called at the start of infer_types() so that
-        structural problems surface as clear errors rather than confusing
-        type inference failures.
+        Checks that all edge endpoints reference existing nodes and flags duplicate
+        edges. Called at the start of infer_types() so that structural problems surface
+        as clear errors rather than confusing type inference failures.
 
         Raises ValueError with a specific message for each violation.
         """

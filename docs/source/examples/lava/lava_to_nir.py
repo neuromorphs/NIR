@@ -11,8 +11,10 @@ PATH_TYPE = str | pathlib.Path
 
 logger = logging.getLogger(__name__)
 
+
 def read_cuba_lif(layer: h5py.Group, shape: tuple[int] | None = None) -> nir.NIRNode:
     """Reads a CUBA LIF layer from a h5py.Group.
+
     TODOs:
     - what if the layer is more than 1D?
     - handle scaleRho tauRho theta
@@ -36,9 +38,15 @@ def read_cuba_lif(layer: h5py.Group, shape: tuple[int] | None = None) -> nir.NIR
 
         # Lava-dl exports hardware fixed tipe to hdf5. For NIR, export in floating point.
         dt = 1e-4  # This dt value is according to nir_to_lava.py script. https://github.com/neuromorphs/NIR/blob/main/paper/nir_to_lava.py#L67
-        vdecay = layer["neuron"]["vDecay"][()] / 4096  # Save the value in NIR as floating point
-        idecay = layer["neuron"]["iDecay"][()] / 4096  # Save the value in NIR as floating point
-        thr = layer["neuron"]["vThMant"][()] / 64  # Save the value in NIR as floating point
+        vdecay = (
+            layer["neuron"]["vDecay"][()] / 4096
+        )  # Save the value in NIR as floating point
+        idecay = (
+            layer["neuron"]["iDecay"][()] / 4096
+        )  # Save the value in NIR as floating point
+        thr = (
+            layer["neuron"]["vThMant"][()] / 64
+        )  # Save the value in NIR as floating point
         tau_mem = dt / float(vdecay) if vdecay != 0 else np.inf
         tau_syn = dt / float(idecay) if idecay != 0 else np.inf
         shape = layer["weight"].shape[0]
@@ -90,18 +98,29 @@ def read_node(network: h5py.Group) -> nir.NIRNode:
                 assert len(layer["weight"][:].shape) == 2, "shape mismatch in dense"
                 current_shape = layer["weight"][:].shape[1]
             elif isinstance(current_shape, int):
-                assert current_shape == layer["weight"][:].shape[-1], "shape mismatch in dense"
+                assert (
+                    current_shape == layer["weight"][:].shape[-1]
+                ), "shape mismatch in dense"
             else:
                 assert len(current_shape) == 1, "shape mismatch in dense"
-                assert current_shape[0] == layer["weight"][:].shape[1], "shape mismatch in dense"
+                assert (
+                    current_shape[0] == layer["weight"][:].shape[1]
+                ), "shape mismatch in dense"
 
             # infer shape of current layer
-            assert len(layer["weight"][:].shape) in [1, 2], "invalid dimension for dense layer"
-            current_shape = 1 if len(layer["weight"][:].shape) == 1 else layer["weight"][:].shape[0]
+            assert len(layer["weight"][:].shape) in [
+                1,
+                2,
+            ], "invalid dimension for dense layer"
+            current_shape = (
+                1 if len(layer["weight"][:].shape) == 1 else layer["weight"][:].shape[0]
+            )
 
             # store the weight matrix (np.array, carrying over type)
             if "bias" in layer:
-                nodes.append(nir.Affine(weight=(layer["weight"][:] / 64), bias=layer["bias"][:]))
+                nodes.append(
+                    nir.Affine(weight=(layer["weight"][:] / 64), bias=layer["bias"][:])
+                )
             else:
                 nodes.append(
                     nir.Linear(weight=(layer["weight"][:] / 64))
@@ -147,14 +166,22 @@ def read_node(network: h5py.Group) -> nir.NIRNode:
             kernel_size = layer["kernelSize"][()]
             in_channels = layer["inChannels"][()]
             out_channels = layer["outChannels"][()]
-            logger.debug(f"stride {stride} padding {pad} dilation {dil} w {weight.shape}")
+            logger.debug(
+                f"stride {stride} padding {pad} dilation {dil} w {weight.shape}"
+            )
 
             # infer shape of current layer
-            assert in_channels == current_shape[0], "in_channels must match previous layer"
+            assert (
+                in_channels == current_shape[0]
+            ), "in_channels must match previous layer"
             x_prev = current_shape[1]
             y_prev = current_shape[2]
-            x = (x_prev + 2 * pad[0] - dil[0] * (kernel_size[0] - 1) - 1) // stride[0] + 1
-            y = (y_prev + 2 * pad[1] - dil[1] * (kernel_size[1] - 1) - 1) // stride[1] + 1
+            x = (x_prev + 2 * pad[0] - dil[0] * (kernel_size[0] - 1) - 1) // stride[
+                0
+            ] + 1
+            y = (y_prev + 2 * pad[1] - dil[1] * (kernel_size[1] - 1) - 1) // stride[
+                1
+            ] + 1
             current_shape = (out_channels, x, y)
 
             # check for unsupported options
@@ -229,9 +256,10 @@ class Network:
 
 
 def normalize_nir_graph(obj, to_bytes_in_edges=False, _in_edges=False):
-    """
-    Recursively normalize all 'input_#'/'output_#' to 'input'/'output'.
-    Only convert 'input'/'output' to bytes inside the 'edges' field if to_bytes_in_edges is True.
+    """Recursively normalize all 'input_#'/'output_#' to 'input'/'output'.
+
+    Only convert 'input'/'output' to bytes inside the 'edges' field if to_bytes_in_edges
+    is True.
     """
 
     def norm(x, in_edges):
@@ -261,7 +289,9 @@ def normalize_nir_graph(obj, to_bytes_in_edges=False, _in_edges=False):
                 # Recursively process everything inside edges
                 new_dict[k] = normalize_nir_graph(v, to_bytes_in_edges, _in_edges=True)
             else:
-                new_dict[norm(k, _in_edges)] = normalize_nir_graph(v, to_bytes_in_edges, _in_edges)
+                new_dict[norm(k, _in_edges)] = normalize_nir_graph(
+                    v, to_bytes_in_edges, _in_edges
+                )
         return new_dict
     if isinstance(obj, list):
         return [normalize_nir_graph(v, to_bytes_in_edges, _in_edges) for v in obj]
