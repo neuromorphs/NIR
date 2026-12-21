@@ -449,6 +449,9 @@ SINGLE_NODE_EXAMPLES = {
     "Linear": lambda: nir.Linear(np.ones((3, 2))),
     "Output": lambda: nir.Output(np.array([2])),
     "Scale": lambda: nir.Scale(np.ones(2)),
+    "SparseConv2D": lambda: nir.SparseConv2D(
+        np.array([0, 1]), np.array([2, 0]), np.ones(2), (2, 3)
+    ),
     "SumPool2d": lambda: nir.SumPool2d(
         np.array([2, 2]), np.array([2, 2]), np.array([0, 0])
     ),
