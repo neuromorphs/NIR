@@ -188,6 +188,53 @@ def test_depthwise_conv2d():
     factory_test_metadata(ir)
 
 
+@pytest.mark.parametrize("input_shape", [(5, 6), None])
+def test_conv_transpose2d(input_shape):
+    ir = nir.NIRGraph.from_list(
+        nir.Input(input_type=np.array([4, 5, 6])),
+        nir.ConvTranspose2d(
+            input_shape=input_shape,
+            weight=np.random.randn(4, 3, 3, 3),  # (C_in, C_out / groups, k_h, k_w)
+            stride=(2, 2),
+            padding=(1, 1),
+            output_padding=(1, 0),
+            dilation=1,
+            groups=1,
+            bias=np.random.randn(3),
+        ),
+        nir.Output(output_type=None),
+    )
+    assert np.array_equal(
+        ir.nodes["convtranspose2d"].output_type["output"], [3, 10, 11]
+    )
+    factory_test_graph(ir)
+    factory_test_metadata(ir)
+
+
+def test_depthwise_conv_transpose2d():
+    # Nearest upsampling: groups == C, kernel of ones
+    ir = nir.NIRGraph.from_list(
+        nir.Input(input_type=np.array([4, 8, 8])),
+        nir.ConvTranspose2d(
+            input_shape=None,
+            weight=np.ones((4, 1, 2, 2)),
+            stride=2,
+            padding=0,
+            output_padding=0,
+            dilation=1,
+            groups=4,
+            bias=np.zeros(4),
+        ),
+        nir.Output(output_type=None),
+    )
+    assert np.array_equal(ir.nodes["convtranspose2d"].input_type["input"], [4, 8, 8])
+    assert np.array_equal(
+        ir.nodes["convtranspose2d"].output_type["output"], [4, 16, 16]
+    )
+    factory_test_graph(ir)
+    factory_test_metadata(ir)
+
+
 def test_integrator():
     r = np.array([1, 1])
     ir = nir.NIRGraph(
