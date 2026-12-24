@@ -1,0 +1,22 @@
+{
+  "nir_version": "1.0.9.dev16+g50377a86a",
+  "nodes": {
+    "input": "Input",
+    "neuron": "LI",
+    "output": "Output"
+  },
+  "dt": 0.001,
+  "dt_unit": "s",
+  "time_unit": "ms",
+  "initial_state": 0.0,
+  "steps": 128,
+  "reference": "NumPy 2.5.5, forward Euler",
+  "update_order": [
+    "integrate"
+  ],
+  "reset": null,
+  "output": "voltage",
+  "non_default": [],
+  "atol": 1e-06,
+  "rtol": 1e-05
+}

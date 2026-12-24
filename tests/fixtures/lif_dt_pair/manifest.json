@@ -1,0 +1,27 @@
+{
+  "nir_version": "1.0.9.dev16+g50377a86a",
+  "nodes": {
+    "input": "Input",
+    "neuron": "LIF",
+    "output": "Output"
+  },
+  "dt": [
+    0.001,
+    0.0001
+  ],
+  "dt_unit": "s",
+  "time_unit": "ms",
+  "initial_state": 0.0,
+  "steps": 128,
+  "reference": "NumPy 2.5.5, forward Euler",
+  "update_order": [
+    "integrate",
+    "compare",
+    "reset"
+  ],
+  "reset": "to v_reset",
+  "output": "spikes",
+  "non_default": [],
+  "atol": 0.0,
+  "rtol": 0.0
+}
