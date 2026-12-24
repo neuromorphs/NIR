@@ -55,8 +55,13 @@ def read_node(node: Any) -> nir.NIRNode:
             shape=node["shape"][()],
             **_read_metadata(node),
         )
-    elif node["type"][()] == b"ConvTranspose2d":
-        return nir.ConvTranspose2d(
+    elif node["type"][()] in (b"ConvTranspose1d", b"ConvTranspose2d"):
+        conv_transpose = (
+            nir.ConvTranspose1d
+            if node["type"][()] == b"ConvTranspose1d"
+            else nir.ConvTranspose2d
+        )
+        return conv_transpose(
             input_shape=(node["input_shape"][()] if "input_shape" in node else None),
             weight=node["weight"][()],
             stride=node["stride"][()],

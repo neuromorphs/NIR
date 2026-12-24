@@ -339,6 +339,52 @@ def test_conv_transpose2d_type_inference():
     graph.check_types()
 
 
+@pytest.mark.parametrize("c_in, c_out, groups", [(4, 4, 4), (6, 4, 2), (4, 3, 1)])
+def test_conv_transpose1d(c_in, c_out, groups):
+    # Weights use the PyTorch layout (C_in, C_out / groups, kernel_size)
+    conv = nir.ConvTranspose1d(
+        input_shape=8,
+        weight=np.zeros((c_in, c_out // groups, 3)),
+        stride=2,
+        padding=1,
+        output_padding=1,
+        dilation=1,
+        groups=groups,
+        bias=np.zeros(c_out),
+    )
+    assert np.array_equal(conv.input_type["input"], [c_in, 8])
+    assert np.array_equal(conv.output_type["output"], [c_out, 16])
+
+    # Type inference from the graph input
+    graph = nir.NIRGraph.from_list(
+        nir.Input(input_type=np.array([c_in, 8])),
+        nir.ConvTranspose1d(
+            input_shape=None,
+            weight=np.zeros((c_in, c_out // groups, 3)),
+            stride=2,
+            padding=1,
+            output_padding=1,
+            dilation=1,
+            groups=groups,
+            bias=np.zeros(c_out),
+        ),
+        nir.Output(output_type=None),
+    )
+    assert np.array_equal(graph.output_type["output"], [c_out, 16])
+    assert graph.nodes["convtranspose1d"].input_shape == 8
+    with pytest.raises(ValueError):
+        nir.ConvTranspose1d(
+            input_shape=8,
+            weight=np.zeros((c_in, c_out // groups, 3)),
+            stride=2,
+            padding=0,
+            output_padding=2,
+            dilation=1,
+            groups=groups,
+            bias=np.zeros(c_out),
+        )
+
+
 def test_conv_transpose2d_matches_torch():
     torch = pytest.importorskip("torch")
     F = torch.nn.functional
@@ -369,6 +415,22 @@ def test_conv_transpose2d_matches_torch():
             groups=groups,
         )
         assert list(y.shape[1:]) == list(node.output_type["output"])
+
+    w = np.random.randn(4, 3, 3).astype(np.float32)
+    node = nir.ConvTranspose1d(
+        input_shape=9,
+        weight=w,
+        stride=2,
+        padding=1,
+        output_padding=1,
+        dilation=1,
+        groups=1,
+        bias=np.zeros(3, dtype=np.float32),
+    )
+    y = F.conv_transpose1d(
+        torch.randn(1, 4, 9), torch.from_numpy(w), stride=2, padding=1, output_padding=1
+    )
+    assert list(y.shape[1:]) == list(node.output_type["output"])
 
     # Nearest upsampling is a depthwise transposed convolution with a kernel of ones
     x = torch.randn(1, 3, 5, 6)

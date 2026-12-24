@@ -211,6 +211,27 @@ def test_conv_transpose2d(input_shape):
     factory_test_metadata(ir)
 
 
+@pytest.mark.parametrize("input_shape", [9, None])
+def test_conv_transpose1d(input_shape):
+    ir = nir.NIRGraph.from_list(
+        nir.Input(input_type=np.array([4, 9])),
+        nir.ConvTranspose1d(
+            input_shape=input_shape,
+            weight=np.random.randn(4, 3, 3),  # (C_in, C_out / groups, k)
+            stride=2,
+            padding=1,
+            output_padding=1,
+            dilation=1,
+            groups=1,
+            bias=np.random.randn(3),
+        ),
+        nir.Output(output_type=None),
+    )
+    assert np.array_equal(ir.nodes["convtranspose1d"].output_type["output"], [3, 18])
+    factory_test_graph(ir)
+    factory_test_metadata(ir)
+
+
 def test_depthwise_conv_transpose2d():
     # Nearest upsampling: groups == C, kernel of ones
     ir = nir.NIRGraph.from_list(

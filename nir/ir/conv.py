@@ -139,6 +139,74 @@ class Conv2d(NIRNode):
 
 
 @dataclass(eq=False)
+class ConvTranspose1d(NIRNode):
+    """Transposed convolutional layer in 1d.
+
+    The 1d version of :class:`ConvTranspose2d`, following
+    ``torch.nn.ConvTranspose1d``. The weight layout is (C_in, C_out / groups, N).
+
+    :param input_shape: Shape of spatial input (N,)
+    :type input_shape: Optional[int]
+    :param weight: Weight, shape (C_in, C_out / groups, N)
+    :type weight: np.ndarray
+    :param stride: Stride
+    :type stride: int
+    :param padding: Padding (implicit zero padding removed from the output)
+    :type padding: int
+    :param output_padding: Additional size added to one side of the output;
+        must be smaller than stride or dilation
+    :type output_padding: int
+    :param dilation: Dilation
+    :type dilation: int
+    :param groups: Groups
+    :type groups: int
+    :param bias: Bias array of shape (C_out,)
+    :type bias: np.ndarray
+    """
+
+    input_shape: int | None  # N
+    weight: np.ndarray  # Weight C_in * C_out / groups * N
+    stride: int  # Stride
+    padding: int  # Padding
+    output_padding: int  # Output padding
+    dilation: int  # Dilation
+    groups: int  # Groups
+    bias: np.ndarray  # Bias C_out
+
+    def __post_init__(self):
+        if isinstance(self.padding, str):
+            raise TypeError(
+                f"padding of a transposed convolution must be int, not {self.padding}"
+            )
+        if self.output_padding >= self.stride and self.output_padding >= self.dilation:
+            raise ValueError(
+                "output_padding must be smaller than either stride or dilation, got "
+                f"output_padding={self.output_padding}, stride={self.stride}, "
+                f"dilation={self.dilation}"
+            )
+        if self.input_shape is None:
+            # leave input and output types undefined
+            self.input_type = {"input": None}
+            self.output_type = {"output": None}
+        else:
+            # infer input and output types from input_shape
+            self.input_type = {
+                "input": np.array([self.weight.shape[0], self.input_shape])
+            }
+            output_shape = calculate_conv_transpose_output(
+                self.input_shape,
+                self.padding,
+                self.output_padding,
+                self.dilation,
+                self.weight.shape[2],
+                self.stride,
+            )
+            self.output_type = {
+                "output": np.array([self.weight.shape[1] * self.groups, *output_shape])
+            }
+
+
+@dataclass(eq=False)
 class ConvTranspose2d(NIRNode):
     """Transposed convolutional layer in 2d.
 

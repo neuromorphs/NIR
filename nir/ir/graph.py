@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from .conv import Conv1d, Conv2d, ConvTranspose2d
+from .conv import Conv1d, Conv2d, ConvTranspose1d, ConvTranspose2d
 from .flatten import Flatten
 from .node import NIRNode
 from .pooling import AvgPool2d, SumPool2d
@@ -277,7 +277,7 @@ class NIRGraph(NIRNode):
         {'output': ...}.
 
         Currently supports the inference of output types for Conv1d, Conv2d,
-        ConvTranspose2d, SumPool2d, AvgPool2d, and Flatten nodes.
+        ConvTranspose1d, ConvTranspose2d, SumPool2d, AvgPool2d, and Flatten nodes.
         """
         if not self.nodes:
             return
@@ -408,8 +408,11 @@ class NIRGraph(NIRNode):
                     output_type = np.array([post_node.weight.shape[0], *output_shape])
                     post_node.output_type = {"output": output_type}
 
-                elif isinstance(post_node, ConvTranspose2d):
-                    post_node.input_shape = tuple(post_node.input_type["input"][1:])
+                elif isinstance(post_node, (ConvTranspose1d, ConvTranspose2d)):
+                    if isinstance(post_node, ConvTranspose1d):
+                        post_node.input_shape = post_node.input_type["input"][1]
+                    else:
+                        post_node.input_shape = tuple(post_node.input_type["input"][1:])
                     output_shape = calculate_conv_transpose_output(
                         post_node.input_shape,
                         post_node.padding,
