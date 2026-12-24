@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from .conv import Conv1d, Conv2d
+from .conv import Conv1d, Conv2d, ConvTranspose1d, ConvTranspose2d
 from .flatten import Flatten
 from .node import NIRNode
 from .pooling import AvgPool2d, SumPool2d
@@ -13,6 +13,7 @@ from .typing import Edges, Nodes, Types
 from .utils import (
     calc_flatten_output,
     calculate_conv_output,
+    calculate_conv_transpose_output,
     ensure_str,
     parse_shape_argument,
 )
@@ -275,8 +276,8 @@ class NIRGraph(NIRNode):
         Assumes that all input types are of form: {'input': ...} and all output types are of form:
         {'output': ...}.
 
-        Currently supports the inference of output types for Conv1d, Conv2d, SumPool2d,
-        AvgPool2d, and Flatten nodes.
+        Currently supports the inference of output types for Conv1d, Conv2d,
+        ConvTranspose1d, ConvTranspose2d, SumPool2d, AvgPool2d, and Flatten nodes.
         """
         if not self.nodes:
             return
@@ -405,6 +406,24 @@ class NIRGraph(NIRNode):
                         post_node.stride,
                     )
                     output_type = np.array([post_node.weight.shape[0], *output_shape])
+                    post_node.output_type = {"output": output_type}
+
+                elif isinstance(post_node, (ConvTranspose1d, ConvTranspose2d)):
+                    if isinstance(post_node, ConvTranspose1d):
+                        post_node.input_shape = post_node.input_type["input"][1]
+                    else:
+                        post_node.input_shape = tuple(post_node.input_type["input"][1:])
+                    output_shape = calculate_conv_transpose_output(
+                        post_node.input_shape,
+                        post_node.padding,
+                        post_node.output_padding,
+                        post_node.dilation,
+                        post_node.weight.shape[2:],
+                        post_node.stride,
+                    )
+                    output_type = np.array(
+                        [post_node.weight.shape[1] * post_node.groups, *output_shape]
+                    )
                     post_node.output_type = {"output": output_type}
 
                 elif isinstance(post_node, (SumPool2d, AvgPool2d)):

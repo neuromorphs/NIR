@@ -55,6 +55,23 @@ def read_node(node: Any) -> nir.NIRNode:
             shape=node["shape"][()],
             **_read_metadata(node),
         )
+    elif node["type"][()] in (b"ConvTranspose1d", b"ConvTranspose2d"):
+        conv_transpose = (
+            nir.ConvTranspose1d
+            if node["type"][()] == b"ConvTranspose1d"
+            else nir.ConvTranspose2d
+        )
+        return conv_transpose(
+            input_shape=(node["input_shape"][()] if "input_shape" in node else None),
+            weight=node["weight"][()],
+            stride=node["stride"][()],
+            padding=node["padding"][()],
+            output_padding=node["output_padding"][()],
+            dilation=node["dilation"][()],
+            groups=node["groups"][()],
+            bias=node["bias"][()],
+            **_read_metadata(node),
+        )
     elif node["type"][()] == b"SumPool2d":
         return nir.SumPool2d(
             kernel_size=node["kernel_size"][()],

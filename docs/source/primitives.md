@@ -18,6 +18,7 @@ Units are indicated in brackets, such as [mV] for [millivolt](https://en.wikiped
 | **Output**                         | Output shape                                                              | -                                                        | -                                                                                      |
 | **Affine**                         | $W$, $b$                                              | $W \cdot I + b$                                          | -                                                                                      |
 | **Convolution**                    | $W$, Stride, Padding, Dilation, Groups, Bias          | $f \star g$                                              | -                                                                                      |
+| **Transposed convolution**         | $W$, Stride, Padding, Output padding, Dilation, Groups, Bias | $f \star^\top g$ (adjoint of **Convolution**)             | -                                                                                      |
 | **Current-based leaky Integrator** | $\tau_\text{syn}$ [ms], $\tau_\text{mem}$ [ms], $R$ [Ω], $v_\text{leak}$ [mV], $w_\text{in}$ | **LI**; **Linear**; **LI**                                       | -                                                                                      |
 | **Current-based leaky integrate-and-fire** | $\tau_\text{syn}$ [ms], $\tau_\text{mem}$ [ms], $R$ [Ω], $v_\text{leak}$ [mV], $v_\text{reset}$ [mV], $v_\text{threshold}$ [mV], $w_\text{in}$ | **LI**; **Linear**; **LIF**                              | $\begin{cases} v_\text{reset} & \text{Spike} \\ v_\text{LIF} & \text{else} \end{cases}$ |
 | **Delay**                          | $\tau$ [ms]                                                                | $I(t - \tau)$                                            | -                                                                                      |
@@ -31,6 +32,14 @@ Units are indicated in brackets, such as [mV] for [millivolt](https://en.wikiped
 | **SumPooling**                     | $p$                                                                       | $\sum_{j} x_j$                                           | -                                                                                      |
 | **AvgPooling**                     | $p$                                                                       | **SumPooling**; **Scale**                                | -                                                                                      |
 | **Threshold**                          | $\theta_\text{threshold}$ [mV]                                                   | $\delta(I - \theta_\text{threshold})$                               | -                                                                                      |                                                                            |
+
+Upsampling has no primitive of its own: it is a **Transposed convolution** with fixed weights.
+For an integer factor $s$, nearest-neighbour upsampling of $C$ channels is a depthwise transposed
+convolution (Groups $= C$) with stride $s$ and an $s \times s$ kernel of ones.
+Bilinear upsampling (as in PyTorch with `align_corners=False`) is the same with the separable kernel
+$w_t = 1 - |t - c| / s$, $t = 0, \dots, k-1$, where $k = 2s$, $c = s - \tfrac{1}{2}$ and padding $s/2$
+for even $s$, or $k = 2s - 1$, $c = s - 1$ and padding $(s-1)/2$ for odd $s$;
+it differs from PyTorch only at the borders, where PyTorch repeats the edge value instead of zero-padding.
 
 More details about the equations the computational primitives are implementing are available in the [paper on Neuromorphic Intermediate Representation](https://www.nature.com/articles/s41467-024-52259-9).
 
