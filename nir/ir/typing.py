@@ -1,10 +1,21 @@
+from typing import NewType
+
 import numpy as np
 
 from .node import NIRNode
 
+# Port map
+NodeName = NewType("NodeName", np.ndarray)
+PortName = NewType("PortName", np.ndarray)
+PortShape = NewType("PortShape", np.ndarray)
+PortIndex = NewType("PortIndex", np.ndarray)
+Ports = dict[PortName, PortShape]
+
+# Edge Types
+Edge = tuple[str, str]
+Edges = list[Edge]
+
 # Nodes are uniquely named computational units
-Nodes = dict[str, "NIRNode"]
-# Edges map one node id to another via the identity
-Edges = list[tuple[str, str]]
+Nodes = dict[NodeName, "NIRNode"]
 # Types is a dict mapping strings to tensor shapes
 Types = dict[str, np.ndarray]

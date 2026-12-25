@@ -9,7 +9,7 @@ from .conv import Conv1d, Conv2d
 from .flatten import Flatten
 from .node import NIRNode
 from .pooling import AvgPool2d, SumPool2d
-from .typing import Edges, Nodes, Types
+from .typing import Edge, Edges, Nodes, Types
 from .utils import (
     calc_flatten_output,
     calculate_conv_output,
@@ -44,8 +44,9 @@ class NIRGraph(NIRNode):
         type_check: bool = True,
     ):
         self.nodes = nodes
-        self.edges = edges
+        self.edges = self._collect_edges(edges)
         self.metadata = metadata
+        self.validate_structure()
 
         # Check that all nodes have input and output types, if requested (default)
         if type_check:
@@ -55,6 +56,84 @@ class NIRGraph(NIRNode):
         # input_type and output_type are derived from the graph's Input/Output
         # nodes in __post_init__; they are not constructor arguments.
         self.__post_init__()
+
+    def _collect_edges(self, edges: Edges) -> Edges:
+        """
+        Edges can be expressed in one of two forms:
+        Node-wise ("node1", "node2"),
+        Port-wise ("node1.output_port", "node2.input_port").
+
+        We normalise the node-wise form to the portwise, testing assumptions
+        and ambiguities.
+        """
+
+        def invalid_edge(edge: Edge) -> tuple[bool, str]:
+            # Spec compliance: each endpoint must be '<node>' or '<node>.<port>'
+            specs = [end.split(".") for end in edge]
+            if any(len(spec) > 2 for spec in specs):
+                return True, (
+                    "port specification must be of the form '<node>' or '<node>.<port>'"
+                )
+            (src_node, *src_rest), (dst_node, *dst_rest) = specs
+            src_port = src_rest[0] if src_rest else None
+            dst_port = dst_rest[0] if dst_rest else None
+
+            if src_node not in self.nodes:
+                return True, f"source node {src_node!r} does not exist"
+            if dst_node not in self.nodes:
+                return True, f"destination node {dst_node!r} does not exist"
+            if (
+                src_port is not None
+                and src_port not in self.nodes[src_node].output_type
+            ):
+                return True, f"node {src_node!r} has no output port {src_port!r}"
+            if dst_port is not None and dst_port not in self.nodes[dst_node].input_type:
+                return True, f"node {dst_node!r} has no input port {dst_port!r}"
+            return False, ""
+
+        # Check input: parsing, node & port existence.
+        bad = [
+            (edge, msg)
+            for edge, (is_bad, msg) in zip(edges, map(invalid_edge, edges))
+            if is_bad
+        ]
+        if bad:
+            raise ValueError(
+                "Invalid edges:\n" + "\n".join(f"  {edge}: {msg}" for edge, msg in bad)
+            )
+
+        def fill_edge(
+            src_node: str, src_port: str | None, dst_node: str, dst_port: str | None
+        ) -> tuple[str, str]:
+
+            src_nirnode = self.nodes[src_node]
+            dst_nirnode = self.nodes[dst_node]
+
+            if src_port is None:
+                if len(src_nirnode.output_type) != 1:
+                    raise ValueError(
+                        f"Node {src_node!r} has {len(src_nirnode.output_type)} "
+                        "output ports; specify one explicitly."
+                    )
+                src_port = next(iter(src_nirnode.output_type))
+            if dst_port is None:
+                if len(dst_nirnode.input_type) != 1:
+                    raise ValueError(
+                        f"Node {dst_node!r} has {len(dst_nirnode.input_type)} "
+                        "input ports; specify one explicitly."
+                    )
+                dst_port = next(iter(dst_nirnode.input_type))
+
+            return f"{src_node}.{src_port}", f"{dst_node}.{dst_port}"
+
+        def split_end(end: str) -> tuple[str, str | None]:
+            node, *port = end.split(".")
+            return node, (port[0] if port else None)
+
+        # Normalise: ("a", "b") -> ("a.output", "b.input")
+        normalised = [fill_edge(*split_end(src), *split_end(dst)) for src, dst in edges]
+
+        return normalised
 
     @property
     def inputs(self):
@@ -182,6 +261,16 @@ class NIRGraph(NIRNode):
         ]
         return super().from_dict(kwargs_local)
 
+    def _node_edges(self) -> list[tuple[str, str]]:
+        """Edges with ports stripped, i.e. (src_node, dst_node)."""
+        return [(src.split(".")[0], dst.split(".")[0]) for src, dst in self.edges]
+
+    def _to_port_edge(self, src_node: str, dst_node: str) -> Edge:
+        """Turn a node-level edge into node.port form using each node's single port."""
+        src_port = next(iter(self.nodes[src_node].output_type))
+        dst_port = next(iter(self.nodes[dst_node].input_type))
+        return f"{src_node}.{src_port}", f"{dst_node}.{dst_port}"
+
     def validate_structure(self):
         """Validate the structural integrity of the graph.
 
@@ -193,7 +282,7 @@ class NIRGraph(NIRNode):
         """
         node_keys = set(self.nodes.keys())
 
-        for src, dst in self.edges:
+        for src, dst in self._node_edges():
             if src not in node_keys:
                 raise ValueError(
                     f"Edge ({src!r}, {dst!r}) references source node "
@@ -214,6 +303,12 @@ class NIRGraph(NIRNode):
                 raise ValueError(f"Duplicate edge: ({edge[0]!r}, {edge[1]!r})")
             edge_set.add(edge_tuple)
 
+        # Fan-in: an input port may be driven by at most one edge (decision pending).
+        dsts = [dst for _, dst in self.edges]
+        collisions = sorted({d for d in dsts if dsts.count(d) > 1})
+        if collisions:
+            raise ValueError(f"Input ports receive more than one edge: {collisions}")
+
         for name, node in self.nodes.items():
             if isinstance(node, NIRGraph):
                 try:
@@ -227,7 +322,7 @@ class NIRGraph(NIRNode):
         Will raise ValueError if any node has no input or output type, or if the types
         are inconsistent.
         """
-        for edge in self.edges:
+        for edge in self._node_edges():
             pre_node = self.nodes[edge[0]]
             post_node = self.nodes[edge[1]]
 
@@ -282,10 +377,11 @@ class NIRGraph(NIRNode):
             return
 
         self.validate_structure()
+        edges = self._node_edges()
 
         # Ensure all graph inputs flow through an Input node
         all_node_keys = set(self.nodes.keys())
-        destination_nodes = {edge[1] for edge in self.edges}
+        destination_nodes = {edge[1] for edge in edges}
         root_nodes = all_node_keys - destination_nodes
 
         new_nodes: dict[str, NIRNode] = {}
@@ -327,10 +423,10 @@ class NIRGraph(NIRNode):
 
         if new_nodes:
             self.nodes.update(new_nodes)
-            self.edges.extend(new_edges)
+            edges.extend(new_edges)
 
         # Start type inference from input nodes
-        ready = [e for e in self.edges if e[0] in self.inputs]
+        ready = [e for e in edges if e[0] in self.inputs]
         if len(ready) == 0:
             raise ValueError(
                 "Failed to start type inference: No input nodes found. "
@@ -435,11 +531,11 @@ class NIRGraph(NIRNode):
                     ), "Flatten must not change the number of elements"
 
             seen.add(post_key)
-            ready += [e for e in self.edges if e[0] == post_key and e[1] not in seen]
+            ready += [e for e in edges if e[0] == post_key and e[1] not in seen]
 
         # Ensure all graph outputs flow through an Output node
         all_node_keys = set(self.nodes.keys())
-        source_nodes = {edge[0] for edge in self.edges}
+        source_nodes = {edge[0] for edge in edges}
         leaf_nodes = all_node_keys - source_nodes
 
         if not leaf_nodes:
@@ -484,8 +580,9 @@ class NIRGraph(NIRNode):
 
         if new_nodes:
             self.nodes.update(new_nodes)
-            self.edges.extend(new_edges)
+            edges.extend(new_edges)
 
+        self.edges = [self._to_port_edge(s, d) for s, d in edges]
         self._update_input_output_types()
 
 

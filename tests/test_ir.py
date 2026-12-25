@@ -77,7 +77,13 @@ def test_simple():
     assert np.allclose(ir.nodes["a"].bias, a.bias)
     assert np.allclose(ir.nodes["b"].weight, b.weight)
     assert np.allclose(ir.nodes["b"].bias, b.bias)
-    assert sorted([("input_a", "a"), ("a", "b"), ("b", "output_b")]) == sorted(ir.edges)
+    assert sorted(
+        [
+            ("input_a.output", "a.input"),
+            ("a.output", "b.input"),
+            ("b.output", "output_b.input"),
+        ]
+    ) == sorted(ir.edges)
 
 
 def test_nested():
@@ -153,7 +159,57 @@ def test_simple_with_input_output():
     assert ir.nodes["in"].input_type == {"input": np.array([3])}
     assert np.allclose(ir.nodes["w"].weight, a.weight)
     assert np.allclose(ir.nodes["w"].bias, a.bias)
-    assert ir.edges == [("in", "w"), ("w", "out")]
+    assert ir.edges == [("in.output", "w.input"), ("w.output", "out.input")]
+
+
+@pytest.mark.parametrize(
+    "edges, error",
+    [
+        # Linear Cases
+        pytest.param([("a", "c"), ("b", "d")], False, id="linear-nodewise"),
+        pytest.param(
+            [("a.output", "c.input"), ("b.output", "d.input")],
+            False,
+            id="linear-portwise",
+        ),
+        pytest.param(
+            [("a.output", "c"), ("b", "d.input")], False, id="linear-node-port-mix"
+        ),
+        pytest.param(
+            [("a.output", "c.input"), ("a.output", "d.input")],
+            False,
+            id="linear-input-same",
+        ),
+        pytest.param(
+            [("a.output", "c.input"), ("b.output", "c.input")],
+            True,
+            id="linear-portwise-error-collide",
+        ),
+    ],
+)
+def test_edge_shapes(edges, error):
+
+    # Example nodes
+    nodes = {
+        "a": nir.Input(np.array([2])),
+        "b": nir.Input(np.array([2])),
+        "c": nir.Output(np.array([2])),
+        "d": nir.Output(np.array([2])),
+    }
+
+    def build_graph():
+        return nir.NIRGraph(
+            nodes=nodes,
+            edges=edges,
+            type_check=True,  # TODO: type checks don't support multiple ports yet
+        )
+
+    if not error:
+        g = build_graph()
+        assert len(g.edges) > 0  # Placeholder, think of a condition later.
+    else:
+        with pytest.raises(ValueError):
+            build_graph()
 
 
 def test_delay():
@@ -168,7 +224,7 @@ def test_delay():
     )
     assert ir.nodes["in"].input_type == {"input": np.array([3])}
     assert np.allclose(ir.nodes["d"].delay, d.delay)
-    assert ir.edges == [("in", "d"), ("d", "out")]
+    assert ir.edges == [("in.output", "d.input"), ("d.output", "out.input")]
 
 
 def test_conv1d():
@@ -367,7 +423,7 @@ def test_threshold():
     )
     assert ir.nodes["in"].input_type == {"input": np.array([3])}
     assert np.allclose(ir.nodes["thr"].threshold, threshold)
-    assert ir.edges == [("in", "thr"), ("thr", "out")]
+    assert ir.edges == [("in.output", "thr.input"), ("thr.output", "out.input")]
 
 
 def test_linear():
@@ -376,7 +432,7 @@ def test_linear():
     ir = nir.NIRGraph(nodes={"a": a, "b": b}, edges=[("a", "b")])
     assert np.allclose(ir.nodes["a"].weight, a.weight)
     assert np.allclose(ir.nodes["b"].weight, b.weight)
-    assert ("a", "b") in ir.edges
+    assert ("a.output", "b.input") in ir.edges
 
 
 def test_linear_types_are_arrays():
@@ -455,15 +511,15 @@ def test_from_list_naming():
     print(ir.nodes["output"].input_type["input"])
     assert np.allclose(ir.nodes["output"].input_type["input"], [2])
     assert ir.edges == [
-        ("input", "linear"),
-        ("linear", "linear_1"),
-        ("linear_1", "affine"),
-        ("affine", "affine_1"),
-        ("affine_1", "linear_2"),
-        ("linear_2", "linear_3"),
-        ("linear_3", "affine_2"),
-        ("affine_2", "affine_3"),
-        ("affine_3", "output"),
+        ("input.output", "linear.input"),
+        ("linear.output", "linear_1.input"),
+        ("linear_1.output", "affine.input"),
+        ("affine.output", "affine_1.input"),
+        ("affine_1.output", "linear_2.input"),
+        ("linear_2.output", "linear_3.input"),
+        ("linear_3.output", "affine_2.input"),
+        ("affine_2.output", "affine_3.input"),
+        ("affine_3.output", "output.input"),
     ]
 
 
