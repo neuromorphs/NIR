@@ -5,6 +5,7 @@ output comes from the forward Euler loop in `simulate`.
 """
 
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,8 @@ ROOT = Path(__file__).parent
 # The primitives table gives the time constants in ms. dt is always in seconds.
 TIME_UNIT = "ms"
 SECONDS = {"s": 1.0, "ms": 1e-3}
+# Closer to the threshold than this, spikes may depend on float precision
+MARGIN = 1e-4
 
 # A parameter with another value is listed under "non_default" in the manifest.
 DEFAULTS = {"r": 1.0, "v_leak": 0.0, "v_reset": 0.0, "w_in": 1.0}
@@ -29,10 +32,10 @@ def tau(seconds):
     return f32(np.asarray(seconds) / SECONDS[TIME_UNIT])
 
 
-def simulate(graph, inputs, dt, time_unit):
+def simulate(graph, inputs, dt, time_unit, margin=0.0):
     """Integrate, compare, reset.
 
-    Everything starts at 0.
+    Everything starts at 0. Warns if v gets closer than `margin` to the threshold.
     """
     neuron = graph.nodes["neuron"]
     affine = graph.nodes.get("affine")
@@ -42,6 +45,7 @@ def simulate(graph, inputs, dt, time_unit):
 
     v = np.zeros_like(neuron.r)
     current = np.zeros_like(neuron.r)
+    closest = np.inf
     outputs = []
     for x in inputs:
         if affine is not None:
@@ -60,9 +64,12 @@ def simulate(graph, inputs, dt, time_unit):
         if isinstance(neuron, nir.LI):
             outputs.append(v)
         else:
+            closest = min(closest, np.abs(v - neuron.v_threshold).min())
             spikes = v > neuron.v_threshold
             v = np.where(spikes, neuron.v_reset, v)
             outputs.append(spikes)
+    if closest < margin:
+        warnings.warn(f"v gets within {closest:.2g} of v_threshold", stacklevel=2)
     return f32(outputs)
 
 
@@ -152,20 +159,26 @@ def build(name):
     return nir.NIRGraph(nodes=nodes, edges=edges), f32(inputs), steps
 
 
-def manifest(graph, inputs, steps):
+def manifest(name, graph, inputs, steps):
     neuron = graph.nodes["neuron"]
     is_li = isinstance(neuron, nir.LI)
     return {
         "nir_version": nir.__version__,
         "nodes": {key: type(node).__name__ for key, node in graph.nodes.items()},
-        "dt": steps if len(steps) > 1 else steps[0],
+        "dt": steps,
         "dt_unit": "s",
         "time_unit": TIME_UNIT,
         "initial_state": 0.0,
         "steps": len(inputs),
         "reference": f"NumPy {np.__version__}, forward Euler",
+        "integrator": "forward_euler",
         "update_order": ["integrate"] if is_li else ["integrate", "compare", "reset"],
         "reset": None if is_li else "to v_reset",
+        "spike_condition": None if is_li else "v > v_threshold",
+        "cubalif_update": (
+            "v uses previous i" if isinstance(neuron, nir.CubaLIF) else None
+        ),
+        "min_nir_version": "1.0.9.dev0" if name == "lif_scalar" else None,
         "output": "voltage" if is_li else "spikes",
         "non_default": [
             key
@@ -180,7 +193,7 @@ def manifest(graph, inputs, steps):
 def generate(root=ROOT):
     for name in neurons():
         graph, inputs, steps = build(name)
-        outputs = [simulate(graph, inputs, dt, TIME_UNIT) for dt in steps]
+        outputs = [simulate(graph, inputs, dt, TIME_UNIT, MARGIN) for dt in steps]
         folder = Path(root) / name
         folder.mkdir(parents=True, exist_ok=True)
         nir.write(folder / "graph.nir", graph)
@@ -189,7 +202,7 @@ def generate(root=ROOT):
         np.save(
             folder / "expected.npy", outputs[0] if len(steps) == 1 else f32(outputs)
         )
-        text = json.dumps(manifest(graph, inputs, steps), indent=2)
+        text = json.dumps(manifest(name, graph, inputs, steps), indent=2)
         (folder / "manifest.json").write_text(text + "\n")
 
 

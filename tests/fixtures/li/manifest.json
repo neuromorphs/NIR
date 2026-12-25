@@ -5,16 +5,22 @@
     "neuron": "LI",
     "output": "Output"
   },
-  "dt": 0.001,
+  "dt": [
+    0.001
+  ],
   "dt_unit": "s",
   "time_unit": "ms",
   "initial_state": 0.0,
   "steps": 128,
   "reference": "NumPy 2.5.5, forward Euler",
+  "integrator": "forward_euler",
   "update_order": [
     "integrate"
   ],
   "reset": null,
+  "spike_condition": null,
+  "cubalif_update": null,
+  "min_nir_version": null,
   "output": "voltage",
   "non_default": [],
   "atol": 1e-06,
